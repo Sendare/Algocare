@@ -11,7 +11,6 @@
   .setup-header { text-align: center; margin-bottom: 32px; }
   .setup-header h1 { font-size: 1.8rem; margin-bottom: 8px; color: var(--scrub); }
   .setup-header p { color: var(--ink-soft); margin: 0; }
-  
   .exam-list { display: flex; flex-direction: column; gap: 12px; }
   .exam-card { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; background: var(--paper); border: 1px solid var(--grey-line); border-radius: var(--radius); transition: all 0.2s; }
   .exam-card:hover { border-color: var(--scrub); background: var(--card); transform: translateY(-1px); box-shadow: 0 2px 8px rgba(47,111,98,0.05); }
@@ -23,14 +22,14 @@
 </head>
 <body>
 <div class="topbar">
-  <a href="../dashboard.html" class="brand" style="text-decoration:none;"><span class="pulse-dot"></span>Algocare</a>
-  <a href="../dashboard.html" style="font-size:0.9rem; color:var(--ink-soft); font-weight:600; text-decoration:none;">← Back to Dashboard</a>
+  <a href="../dashboard" class="brand" style="text-decoration:none;"><span class="pulse-dot"></span>Algocare</a>
+  <a href="../dashboard" style="font-size:0.9rem; color:var(--ink-soft); font-weight:600; text-decoration:none;">← Back to Dashboard</a>
 </div>
 
 <div class="setup-container">
   <div class="setup-header">
     <h1>Real-Feel Exam</h1>
-    <p>250 questions · Strict timing · No explanations.</p>
+    <p id="examSubtitle">Loading configuration...</p>
   </div>
 
   <div class="exam-list" id="examList">
@@ -41,20 +40,35 @@
 <script src="../assets/auth.js"></script>
 <script src="../assets/analytics.js"></script>
 <script>
-  const params = new URLSearchParams(window.location.search);
-  const prog = params.get("prog") || "nursing";
+  const pathSegments = window.location.pathname.split('/').filter(p => p);
+  const prog = pathSegments[0] || "nursing";
   const examListEl = document.getElementById("examList");
+  const subtitleEl = document.getElementById("examSubtitle");
 
   async function loadExams() {
     try {
-      // Fetch the index of generated real-feel exams
-      const res = await fetch(`../data/real_feel_tests/index.json`);
+      // 1. Fetch Config
+      let qCount = 250;
+      let spq = 30;
+      try {
+        const cfgRes = await fetch(`../data/real_feel_config.json?v=` + new Date().getTime());
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json();
+          qCount = cfg.question_count || 250;
+          spq = cfg.seconds_per_question || 30;
+        }
+      } catch (e) { console.warn("Config not found, using defaults"); }
+
+      const totalMins = Math.round((qCount * spq) / 60);
+      subtitleEl.textContent = `${qCount} questions · Strict timing (${totalMins} mins) · No explanations.`;
+
+      // 2. Fetch Exam Index
+      const res = await fetch(`../data/real_feel_tests/index.json?v=` + new Date().getTime());
       
       if (!res.ok) {
-        // If the file doesn't exist yet, show a friendly message
-        examListEl.innerHTML = `<div class="empty-state" style="padding: 32px; background: var(--paper); border-radius: 8px;">
-          <p style="font-size: 1.1rem; margin-bottom: 8px;">No exams generated yet.</p>
-          <p style="font-size: 0.9rem;">Please run the Python build script to generate the Real-Feel Exams.</p>
+        examListEl.innerHTML = `<div class="empty-state" style="padding: 32px; background: var(--paper); border-radius: 8px; text-align:center;">
+          <p style="font-size: 1.1rem; margin-bottom: 8px; font-weight:600; color:var(--ink);">No exams available right now.</p>
+          <p style="font-size: 0.9rem; color:var(--ink-soft);">We are currently generating new exams. Please check back later!</p>
         </div>`;
         return;
       }
@@ -63,21 +77,20 @@
       const tests = data.tests || [];
 
       if (tests.length === 0) {
-        examListEl.innerHTML = `<div class="empty-state">No exams available right now.</div>`;
+        examListEl.innerHTML = `<div class="empty-state" style="text-align:center;">No exams available right now.</div>`;
         return;
       }
 
-      // Render the list of exams
       examListEl.innerHTML = tests.map(n => `
         <div class="exam-card">
           <div>
             <div class="exam-title">Real-Feel Exam ${n}</div>
-            <div class="exam-meta">250 Questions · 125 mins</div>
+            <div class="exam-meta">${qCount} Questions · ${totalMins} mins</div>
           </div>
           <a href="exam.html?mode=real_feel&test=${n}&prog=${prog}" class="btn-attempt">Attempt →</a>
         </div>
       `).join("");
-
+      
     } catch (err) {
       console.error(err);
       examListEl.innerHTML = `<div class="empty-state" style="color: var(--brick);">Error loading exams. Please try again later.</div>`;

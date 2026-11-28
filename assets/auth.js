@@ -124,6 +124,13 @@ async function fetchWithAuth(url, options = {}) {
 async function handleAuthHash() {
   if (window.location.hash && window.location.hash.includes("access_token=")) {
     const hashParams = new URLSearchParams(window.location.hash.substring(1));
+    
+    // Catch password recovery links and redirect to update-password.html
+    if (hashParams.get("type") === "recovery") {
+      window.location.href = `/update-password.html${window.location.hash}`;
+      return;
+    }
+
     const accessToken = hashParams.get("access_token");
     const refreshToken = hashParams.get("refresh_token");
     if (accessToken) {
@@ -143,7 +150,7 @@ async function handleAuthHash() {
 handleAuthHash();
 
 window.addEventListener("DOMContentLoaded", () => {
-  const publicPages = ['index', 'login', 'signup', 'privacy', 'terms', 'privacy.html', 'terms.html', ''];
+  const publicPages = ['index', 'login', 'signup', 'forgot-password', 'update-password', 'privacy', 'terms', 'privacy.html', 'terms.html', ''];
   const currentPath = window.location.pathname.split('/').pop().replace('.html', '') || 'index';
 
   if (!publicPages.includes(currentPath) && !getSession()) {
