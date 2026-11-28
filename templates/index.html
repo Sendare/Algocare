@@ -32,6 +32,13 @@
 </style>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#F7F8F7">
+
+<script>
+  // Catch Supabase recovery tokens and redirect to the update password page
+  if (window.location.hash && window.location.hash.includes("type=recovery")) {
+    window.location.href = "/update-password.html" + window.location.hash;
+  }
+</script>
 </head>
 <body>
 <div class="topbar">
