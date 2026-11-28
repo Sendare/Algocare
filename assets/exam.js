@@ -8,71 +8,77 @@ const topicId = params.get("topic");
 const requestedCount = parseInt(params.get("count"), 10) || null;
 const secondsPerQuestion = parseInt(params.get("spq"), 10) || 30;
 
+// --- SECURITY: Validate URL Params ---
+const isValidSlug = (str) => /^[a-zA-Z0-9_-]+$/.test(str);
+if (testNum && !isValidSlug(testNum)) { alert("Invalid test parameter."); window.location.href = "exam-setup.html"; }
+if (topicId && !isValidSlug(topicId)) { alert("Invalid topic parameter."); window.location.href = "index.html"; }
+if (coursesParam) {
+  const slugs = coursesParam.split(',');
+  if (!slugs.every(isValidSlug)) { alert("Invalid course parameter."); window.location.href = "practice-setup.html"; }
+}
+
 let subjects = [];
-let questions = {}; 
+let questions = {};
 let currentIndexes = {};
 let activeSubject = "";
-let answers = {}; 
+let answers = {};
 let flags = [];
 let endTime = null, timerInterval = null, attemptId = null;
 let isCatchingSkips = false;
 let isFinished = false;
 
-
+// Fix 21: Use localStorage instead of sessionStorage
 function saveState() {
-  const state = { subjects, questions, currentIndexes, activeSubject, answers, flags, endTime, attemptId, isCatchingSkips, isFinished };
-  sessionStorage.setItem("algocare_exam_state", JSON.stringify(state));
+  const state = { subjects, questions, currentIndexes, activeSubject, answers, flags, endTime, attemptId, isCatchingSkips, isFinished, search: window.location.search };
+  localStorage.setItem("algocare_exam_state", JSON.stringify(state));
 }
+
 function loadState() {
   try {
-    const s = sessionStorage.getItem("algocare_exam_state");
+    const s = localStorage.getItem("algocare_exam_state");
     if (!s) return null;
     const state = JSON.parse(s);
-    if (state.isFinished) return null; // Don't load a finished exam
+    if (state.isFinished) return null;
+    // Check if expired while phone was off
+    if (state.endTime && Date.now() >= state.endTime) {
+      localStorage.removeItem("algocare_exam_state");
+      return null;
+    }
+    // Check if it belongs to this specific URL
+    if (state.search !== window.location.search) return null;
     return state;
   } catch { return null; }
 }
+
 function clearState() {
-  sessionStorage.removeItem("algocare_exam_state");
+  localStorage.removeItem("algocare_exam_state");
 }
 
 function shuffle(arr) { let a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
 
 // --- Initialization ---
 async function init() {
-  const resultsStr = sessionStorage.getItem("algocare_results_state");
+  const resultsStr = localStorage.getItem("algocare_results_state");
   if (resultsStr) {
     const r = JSON.parse(resultsStr);
-    // Only restore if the URL matches, preventing old results from hijacking new tests
     if (r.search === window.location.search) {
-      subjects = r.subjects;
-      questions = r.questions;
-      answers = r.answers;
-      mode = r.mode;
-      isFinished = false;
-      finishExam(r.timedOut, true); // Pass true to prevent double-logging
+      subjects = r.subjects; questions = r.questions; answers = r.answers; mode = r.mode; isFinished = false;
+      finishExam(r.timedOut, true);
       return;
     } else {
-      sessionStorage.removeItem("algocare_results_state");
+      localStorage.removeItem("algocare_results_state");
     }
   }
 
   const saved = loadState();
   if (saved) {
-    subjects = saved.subjects;
-    questions = saved.questions;
-    currentIndexes = saved.currentIndexes;
-    activeSubject = saved.activeSubject;
-    answers = saved.answers;
-    flags = saved.flags;
-    endTime = saved.endTime;
-    attemptId = saved.attemptId;
-    isCatchingSkips = saved.isCatchingSkips;
+    subjects = saved.subjects; questions = saved.questions; currentIndexes = saved.currentIndexes;
+    activeSubject = saved.activeSubject; answers = saved.answers; flags = saved.flags;
+    endTime = saved.endTime; attemptId = saved.attemptId; isCatchingSkips = saved.isCatchingSkips;
     startTimer(); render(); return;
   }
 
   try {
-    // Load site index in the background without blocking the exam
     try { window.siteIndex = await (await fetch(`../site_index.json`)).json(); } catch(e) { console.warn(e); }
 
     if (mode === "practice") {
@@ -86,30 +92,42 @@ async function init() {
       } else if (coursesParam) {
         const slugs = coursesParam.split(',');
         const courseNames = {};
-        if (window.siteIndex) {
-          window.siteIndex.forEach(item => courseNames[item.course_slug] = item.course);
-        }
+        if (window.siteIndex) { window.siteIndex.forEach(item => courseNames[item.course_slug] = item.course); }
 
+        let pools = {};
         let totalLoaded = 0;
         for (const slug of slugs) {
           const pool = await (await fetch(`../data/course_pools/${slug}.json`)).json();
           const name = courseNames[slug] || slug;
           subjects.push(name);
-          questions[name] = shuffle(pool);
+          pools[name] = shuffle(pool);
           currentIndexes[name] = 0;
           totalLoaded += pool.length;
         }
-        
+
+        // Fix 22: Robust question distribution
         let totalAllowed = requestedCount ? Math.min(requestedCount, totalLoaded) : totalLoaded;
         let distributed = 0;
-        for (let i = 0; i < subjects.length; i++) {
-          const sub = subjects[i];
-          const take = i === subjects.length - 1 ? (totalAllowed - distributed) : Math.floor(totalAllowed / subjects.length);
-          questions[sub] = questions[sub].slice(0, take);
-          distributed += take;
+        let subjectIdx = 0;
+        
+        // Clear questions first
+        subjects.forEach(sub => questions[sub] = []);
+
+        while (distributed < totalAllowed) {
+          let added = false;
+          for (let i = 0; i < subjects.length && distributed < totalAllowed; i++) {
+            const sub = subjects[i];
+            if (pools[sub].length > 0) {
+              questions[sub].push(pools[sub].shift());
+              distributed++;
+              added = true;
+            }
+          }
+          if (!added) break; // All pools empty
         }
+
         activeSubject = subjects[0];
-        endTime = Date.now() + totalAllowed * secondsPerQuestion * 1000;
+        endTime = Date.now() + distributed * secondsPerQuestion * 1000;
       }
     } else if (mode === "real_feel") {
       const res = await fetch(`../data/real_feel_tests/test_${testNum}.json`);
@@ -128,6 +146,7 @@ async function init() {
   if (!subjects.length) return;
   if (!attemptId) attemptId = generateAttemptId();
   logTestStarted(attemptId, mode, coursesParam || topicId || testNum, getTotalQuestions());
+  saveState();
   startTimer(); render();
 }
 
@@ -149,9 +168,9 @@ function updateTimerDisplay() {
 // --- Helpers ---
 function getAnsweredCount() { return Object.keys(answers).length; }
 function getTotalQuestions() { return subjects.reduce((acc, sub) => acc + questions[sub].length, 0); }
-function showToast(msg) { 
-  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; 
-  document.body.appendChild(t); setTimeout(() => t.remove(), 3000); 
+function showToast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
 }
 
 // --- Render Loop ---
@@ -163,7 +182,7 @@ function render() {
   const ans = answers[q.question_id];
   const isFlagged = flags.includes(q.question_id);
 
-  const tabsHtml = subjects.length > 1 ? `<div class="exam-tabs">${subjects.map(s => `<button class="exam-tab ${s === activeSubject ? 'active' : ''}" data-subject="${esc(s)}">${s}</button>`).join("")}</div>` : '';
+  const tabsHtml = subjects.length > 1 ? `<div class="exam-tabs">${subjects.map(s => `<button class="exam-tab ${s === activeSubject ? 'active' : ''}" data-subject="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : '';
 
   const opts = Object.keys(q.options).map(k => {
     let cls = "exam-opt";
@@ -222,27 +241,27 @@ function render() {
     </div>
   `;
   
-  // Attach Tab Listeners safely
   document.querySelectorAll('.exam-tab').forEach(btn => {
     btn.addEventListener('click', () => switchTab(btn.dataset.subject));
   });
 }
 
 // --- Actions ---
-function switchTab(sub) { saveState(); activeSubject = sub; isCatchingSkips = false; render(); }
+function switchTab(sub) { activeSubject = sub; isCatchingSkips = false; saveState(); render(); }
 function toggleFlag() { const q = questions[activeSubject][currentIndexes[activeSubject]]; if (flags.includes(q.question_id)) flags = flags.filter(id => id !== q.question_id); else flags.push(q.question_id); saveState(); render(); }
-function jumpTo(i) { saveState(); currentIndexes[activeSubject] = i; isCatchingSkips = false; render(); }
+function jumpTo(i) { currentIndexes[activeSubject] = i; isCatchingSkips = false; saveState(); render(); }
 
-function selectAnswer(k) { saveState(); 
+function selectAnswer(k) { 
   const q = questions[activeSubject][currentIndexes[activeSubject]];
-  answers[q.question_id] = { selected: k, isCorrect: k === q.answer, showExplanation: false }; 
-  if (mode === "practice") isCatchingSkips = false; 
-  render(); 
+  answers[q.question_id] = { selected: k, isCorrect: k === q.answer, showExplanation: false };
+  if (mode === "practice") isCatchingSkips = false;
+  saveState(); 
+  render();
 }
-function showExp() { 
+function showExp() {
   const q = questions[activeSubject][currentIndexes[activeSubject]];
-  answers[q.question_id].showExplanation = true; 
-  render(); 
+  answers[q.question_id].showExplanation = true;
+  saveState(); render();
 }
 
 function nextQ() {
@@ -301,7 +320,7 @@ function handleSubmitClick() {
   const answered = getAnsweredCount();
   const total = getTotalQuestions();
   if (answered < Math.floor(total / 2)) { showToast(`You must answer at least ${Math.floor(total / 2)} questions to submit.`); return; }
-  
+
   const modal = document.createElement("div");
   modal.className = "modal-overlay";
   modal.innerHTML = `
@@ -320,7 +339,6 @@ function handleSubmitClick() {
 // --- Explanation Parser ---
 function parseExplanation(text, ownId) {
   if (!text) return "";
-  // Regex allows for an optional space between ] and (
   return text.replace(/\[([^\]]+)\]\s*\(([^)#]+)#([^)]+)\)/g, function(match, label, topicId, headingId) {
     if (!window.siteIndex) return label;
     const entry = window.siteIndex.find(i => i.topic_id === topicId);
@@ -335,16 +353,15 @@ function parseExplanation(text, ownId) {
 function finishExam(timedOut, fromRestore = false) {
   if (isFinished) return;
   clearState();
-  sessionStorage.removeItem('algocare_exam_state');
+  localStorage.removeItem('algocare_exam_state');
   isFinished = true;
   clearInterval(timerInterval);
-  
+
+  const totalCorr = subjects.reduce((acc, sub) => acc + questions[sub].filter(q => answers[q.question_id] && answers[q.question_id].isCorrect).length, 0);
   if (!fromRestore) {
-    const totalCorr = subjects.reduce((acc, sub) => acc + questions[sub].filter(q => answers[q.question_id] && answers[q.question_id].isCorrect).length, 0);
     logTestFinished(attemptId, mode, coursesParam || topicId || testNum, getTotalQuestions(), getAnsweredCount(), totalCorr);
   }
-  
-  // Hide the exam header
+
   const header = document.querySelector('.exam-header');
   if (header) header.style.display = 'none';
 
@@ -365,7 +382,7 @@ function finishExam(timedOut, fromRestore = false) {
     <h3 class="section-title">Subject Breakdown</h3>
     <div class="subject-grid">${subjectResults.map(r => `
       <div class="subject-card">
-        <div class="subject-name">${r.sub.replace(/-/g, ' ')}</div>
+        <div class="subject-name">${esc(r.sub.replace(/-/g, ' '))}</div>
         <div class="subject-score-row">
           <span class="subject-score-bold" style="font-size: 1.1rem;">${r.correct} <span style="font-size: 0.8rem; color: var(--ink-soft);">/ ${r.total}</span></span>
         </div>
@@ -378,7 +395,7 @@ function finishExam(timedOut, fromRestore = false) {
     subjects.forEach(sub => {
       const wrongQs = questions[sub].filter(q => answers[q.question_id] && !answers[q.question_id].isCorrect);
       if (wrongQs.length === 0) return;
-      reviewHtml += `<div style="margin-bottom: 24px;"><h3 style="color:var(--ink); text-transform:capitalize; border-bottom:1px solid var(--grey-line); padding-bottom:4px; margin-bottom:12px; font-size:1rem;">${sub.replace(/-/g, ' ')}</h3>`;
+      reviewHtml += `<div style="margin-bottom: 24px;"><h3 style="color:var(--ink); text-transform:capitalize; border-bottom:1px solid var(--grey-line); padding-bottom:4px; margin-bottom:12px; font-size:1rem;">${esc(sub.replace(/-/g, ' '))}</h3>`;
       wrongQs.forEach(q => {
         const uAns = answers[q.question_id].selected;
         const cAns = q.answer;
@@ -387,9 +404,9 @@ function finishExam(timedOut, fromRestore = false) {
 
         reviewHtml += `
           <div class="wrong-q-card">
-            <div class="wrong-q-text">${q.question}</div>
-            <div class="ans-line"><span class="ans-yours">Your answer:</span> ${q.options[uAns]}</div>
-            <div class="ans-line"><span class="ans-correct">Correct answer:</span> ${q.options[cAns]}</div>
+            <div class="wrong-q-text">${esc(q.question)}</div>
+            <div class="ans-line"><span class="ans-yours">Your answer:</span> ${esc(q.options[uAns])}</div>
+            <div class="ans-line"><span class="ans-correct">Correct answer:</span> ${esc(q.options[cAns])}</div>
             ${q.explanation ? `<div class="expl-box"><strong style="color:var(--ink);">Explanation:</strong> ${parseExplanation(q.explanation, q.topic_id)}</div>` : ''}
             ${learnMoreBtn}
           </div>
@@ -402,26 +419,23 @@ function finishExam(timedOut, fromRestore = false) {
     reviewHtml = `<p style="text-align:center; color:var(--ink-soft); font-size:0.9rem;">Answers and explanations are not shown for real-feel exams.</p>`;
   }
 
-  sessionStorage.setItem("algocare_results_state", JSON.stringify({ subjects, questions, answers, mode, timedOut, search: window.location.search }));
-  
+  localStorage.setItem("algocare_results_state", JSON.stringify({ subjects, questions, answers, mode, timedOut, search: window.location.search }));
+
   document.getElementById("examRoot").innerHTML = `
     <div class="results-page" style="overflow-y:auto; height:100dvh;">
       <header class="results-header">
         <h1>Results</h1>
         <div style="display:flex;">
           <button class="btn-share" onclick="navigator.clipboard.writeText('I scored ${totalCorrect}/${total} on Algocare!'); alert('Score copied!')">Share</button>
-          <a href="../../dashboard.html" onclick="sessionStorage.removeItem('algocare_results_state');" class="btn-home">Home</a>
+          <a href="../../dashboard.html" onclick="localStorage.removeItem('algocare_results_state');" class="btn-home">Home</a>
         </div>
       </header>
-      
       <div class="score-card">
         <h2>${mode === 'real_feel' ? 'Real-Feel Score' : 'Practice Score'}</h2>
         <div class="score-val">${totalCorrect} <span>/ ${total}</span></div>
         <p style="color:var(--ink-soft); margin:0;">${timedOut ? "Time's up!" : `${totalCorrect} correct out of ${total} questions`}</p>
       </div>
-
       ${subjectHtml}
-
       <details class="review-section">
         <summary class="review-summary">
           <span>Review Incorrect Answers</span>
@@ -429,7 +443,6 @@ function finishExam(timedOut, fromRestore = false) {
         </summary>
         <div class="review-content">${reviewHtml}</div>
       </details>
-
       <div class="feedback-section">
         <div class="feedback-header">Give Feedback</div>
         <div class="feedback-body" id="feedbackBody">
@@ -440,9 +453,8 @@ function finishExam(timedOut, fromRestore = false) {
         </div>
       </div>
     </div>
-    <div class="fixed-bottom"><a href="../../dashboard.html" onclick="sessionStorage.removeItem('algocare_results_state');" class="btn-take-another">Back to Dashboard</a></div>
+    <div class="fixed-bottom"><a href="../../dashboard.html" onclick="localStorage.removeItem('algocare_results_state');" class="btn-take-another">Back to Dashboard</a></div>
   `;
-
   setupFeedbackWidget();
 }
 
@@ -519,12 +531,10 @@ window.addEventListener("keydown", (e) => {
   else if (key === "N") nextQ();
   else if (key === "P") prevQ();
   else if (key === "R") toggleFlag();
-  });
+});
 
 // Load Candidate Name
 document.addEventListener("visibilitychange", () => {
-  // ONLY save if the exam is NOT finished. 
-  // This stops the "Return to Exam" button from showing on articles after finishing.
   if (document.visibilityState === "hidden" && !isFinished) {
     clearInterval(timerInterval);
     saveState();
@@ -539,12 +549,11 @@ window.addEventListener("load", async () => {
     const user = window.getUser ? window.getUser() : null;
     if (user) {
       const meta = user.user_metadata || {};
-      // Priority: Username -> First Name -> Email prefix
       const name = meta.username || (meta.name ? meta.name.split(' ')[0] : user.email.split('@')[0]);
       const regNo = user.id.substring(0, 8).toUpperCase();
       const el = document.getElementById("candidateInfo");
       if (el) el.textContent = `Candidate: ${name} | ${regNo}`;
     }
   } catch (e) { console.log("Auth error:", e); }
-  init(); 
+  init();
 });
