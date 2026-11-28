@@ -273,6 +273,41 @@ def build_real_feel_tests(prog):
     print(f"  ✅ Generated {len(available['tests'])} Real-Feel Exams for {prog}.", flush=True)
 
 
+
+def validate_questions(prog):
+    print(f"🔍 Validating questions for {prog}...")
+    q_dir = Path(f"data/{prog}/questions")
+    if not q_dir.exists(): return
+    
+    total_checked = 0
+    total_valid = 0
+    for f in q_dir.glob("*.json"):
+        qs = load_json(f, [])
+        valid_qs = []
+        for q in qs:
+            total_checked += 1
+            # Check required fields
+            if not all(k in q for k in ["question_id", "question", "options", "answer"]):
+                print(f"⚠️ Missing fields in {f.name}: {q.get('question_id', 'unknown')}")
+                continue
+            # Check options
+            if len(q["options"]) < 2:
+                print(f"⚠️ Fewer than 2 options in {q['question_id']}")
+                continue
+            # Check answer exists in options
+            if q["answer"] not in q["options"]:
+                print(f"⚠️ Answer '{q['answer']}' not in options for {q['question_id']}")
+                continue
+            valid_qs.append(q)
+            total_valid += 1
+            
+        # Overwrite with only valid questions
+        if len(valid_qs) != len(qs):
+            save_json(f, valid_qs)
+            
+    print(f"✅ {prog} validation: {total_valid}/{total_checked} questions passed.")
+
+
 def main():
     start_time = time.time()
     print("🚀 Starting Full Build...", flush=True)
@@ -285,21 +320,8 @@ def main():
         src = TEMPLATES_DIR / page
         if src.exists(): shutil.copy2(src, DOCS_DIR / page)
 
-    # Explicitly copy PWA icons to root
-    for icon in ["icon-192x192.png", "icon-512x512.png"]:
-        icon_path = ASSETS_DIR / icon
-        if icon_path.exists():
-            shutil.copy2(icon_path, DOCS_DIR / icon)
-            print(f"✅ Copied {icon} to root")
-        else:
-            print(f"⚠️ WARNING: {icon} not found in assets folder!")
 
 
-    # Copy PWA icons to root
-    for icon in ["icon-192x192.png", "icon-512x512.png"]:
-        icon_path = ASSETS_DIR / icon
-        if icon_path.exists():
-            shutil.copy2(icon_path, DOCS_DIR / icon)
 
     # Generate dynamic service worker
     sw_path = TEMPLATES_DIR / "sw.js"
@@ -312,14 +334,6 @@ def main():
         src = TEMPLATES_DIR / page
         if src.exists(): shutil.copy2(src, DOCS_DIR / page)
 
-    # Explicitly copy PWA icons to root
-    for icon in ["icon-192x192.png", "icon-512x512.png"]:
-        icon_path = ASSETS_DIR / icon
-        if icon_path.exists():
-            shutil.copy2(icon_path, DOCS_DIR / icon)
-            print(f"✅ Copied {icon} to root")
-        else:
-            print(f"⚠️ WARNING: {icon} not found in assets folder!")
 
         
     # Dynamic Service Worker Generation
@@ -332,11 +346,6 @@ def main():
         print(f"✅ Generated dynamic sw.js with build ID: {build_id}")
     shutil.copytree(ASSETS_DIR, DOCS_DIR / "assets")
     
-    # Copy PWA icons to root
-    for icon in ["icon-192x192.png", "icon-512x512.png"]:
-        icon_path = ASSETS_DIR / icon
-        if icon_path.exists():
-            shutil.copy2(icon_path, DOCS_DIR / icon)
     
     # Create _headers for Cloudflare to prevent HTML caching
     headers_content = '''/*

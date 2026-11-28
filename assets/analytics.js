@@ -103,3 +103,14 @@ function logArticleViewed(topicId) {
     event_type: "viewed"
   });
 }
+
+function logQuestionReport(questionId, reason) {
+  logEvent("feedback", {
+    user_id: getUserId(),
+    user_name: getUserName(),
+    program: getProgram(),
+    test_type: "Question Report",
+    stars: 1,
+    comment: `[Question: ${questionId}] ${reason}`
+  });
+}

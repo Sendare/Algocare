@@ -41,9 +41,15 @@ export default {
       if (!userRes.ok) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
       const user = await userRes.json();
 
+      // --- CHECK ADMIN ENDPOINT ---
+      if (path === "/check-admin" && request.method === "GET") {
+        const isAdmin = user.email === env.ADMIN_EMAIL;
+        return new Response(JSON.stringify({ isAdmin }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
       // --- ADMIN ENDPOINT ---
       if (path === "/admin-data" && request.method === "GET") {
-        if (user.email !== "abdul01abdul03@gmail.com") {
+        if (user.email !== env.ADMIN_EMAIL) {
           return new Response(JSON.stringify({ error: "Forbidden: Admin access only" }), { status: 403, headers: corsHeaders });
         }
 

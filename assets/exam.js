@@ -199,6 +199,11 @@ function render() {
         <div class="exam-q-text">${esc(q.question)}</div>
         <div class="exam-options">${opts}</div>
         ${expHtml}
+        <div style="margin-top: 20px; text-align: right;">
+          <button class="exam-flag-btn" style="font-size: 0.75rem; color: var(--grey);" onclick="promptReportIssue('${q.question_id}')">
+            ⚠️ Report Issue
+          </button>
+        </div>
       </div>
       <div class="exam-actions" style="margin-top:auto">
         <button class="exam-btn exam-btn-prev" onclick="prevQ()" ${current===0 && activeSubject===subjects[0]?'disabled':''}>← Prev (P)</button>
@@ -497,6 +502,14 @@ function calcInput(val) {
   else { if (calcExpr === 'Error') calcExpr = ''; calcExpr += val; }
   display.textContent = calcExpr || '0';
 }
+
+window.promptReportIssue = function(qId) {
+  const reason = prompt("What is wrong with this question? (e.g., typo, wrong answer, missing options)");
+  if (reason && reason.trim().length > 0) {
+    logQuestionReport(qId, reason.trim());
+    alert("Thank you! Your report has been submitted to the admin.");
+  }
+};
 
 // Keyboard shortcuts
 window.addEventListener("keydown", (e) => {

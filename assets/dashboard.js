@@ -40,15 +40,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   document.getElementById("greeting").textContent = displayName;
 
-  // 2. Inject Admin Button
-  if (user.email && user.email.toLowerCase() === "abdul01abdul03@gmail.com") {
-    const container = document.getElementById("adminBtnContainer");
-    if (container) {
-      container.innerHTML = `
-        <a href="/admin.html" style="display:inline-block; background:var(--ink); color:#fff; padding:10px 16px; border-radius:6px; font-weight:700; text-decoration:none; font-size:0.9rem;">
-          🛡️ Admin Panel
-        </a>`;
+  // 2. Inject Admin Button securely via Worker
+  try {
+    const adminRes = await fetchWithAuth(`${API_URL}/check-admin`);
+    if (adminRes.ok) {
+      const adminData = await adminRes.json();
+      if (adminData.isAdmin) {
+        const container = document.getElementById("adminBtnContainer");
+        if (container) {
+          container.innerHTML = `
+            <a href="/admin.html" style="display:inline-block; background:var(--ink); color:#fff; padding:10px 16px; border-radius:6px; font-weight:700; text-decoration:none; font-size:0.9rem;">
+              🛡️ Admin Panel
+            </a>`;
+        }
+      }
     }
+  } catch (err) {
+    console.warn("Admin check failed", err);
   }
 
   // 3. Setup UI Links and Tabs
