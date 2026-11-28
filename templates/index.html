@@ -30,22 +30,19 @@
   .footer { text-align: center; padding: 40px 20px; border-top: 1px solid var(--grey-line); font-size: 0.85rem; color: var(--ink-soft); }
   .footer a { color: var(--scrub); text-decoration: none; margin: 0 8px; }
 </style>
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#F7F8F7">
-
 <script>
-  // Catch Supabase recovery tokens and redirect to the update password page
+  // SAFETY NET: Catch password recovery tokens and redirect instantly
   if (window.location.hash && window.location.hash.includes("type=recovery")) {
     window.location.href = "/update-password.html" + window.location.hash;
   }
 </script>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#F7F8F7">
 </head>
 <body>
 <div class="topbar">
   <div class="brand"><span class="pulse-dot"></span>Algocare</div>
-  <div id="authSlot">
-    <!-- auth.js will inject Log In / Dashboard here -->
-  </div>
+  <div id="authSlot"></div>
 </div>
 
 <div class="hero">
@@ -83,7 +80,7 @@
 
 <div class="footer">
   <p>© 2026 Algocare. Built for Nigerian students.</p>
-  <p><a href="./privacy.html">Privacy Policy</a> • <a href="./terms.html">Terms & Disclaimer</a></p>
+  <p><a href="/privacy.html">Privacy Policy</a> • <a href="/terms.html">Terms & Disclaimer</a></p>
 </div>
 
 <script src="/assets/auth.js"></script>
