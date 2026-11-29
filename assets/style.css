@@ -1,6 +1,6 @@
 :root {
   --paper: #F7F8F7; --card: #FFFFFF; --ink: #16232E; --ink-soft: #46545F;
-  --grey: #8A9199; --grey-line: #DDE2E1; --scrub: #2F6F62; --scrub-soft: #E4EEEC;
+  --grey: #5D6A76; --grey-line: #DDE2E1; --scrub: #2F6F62; --scrub-soft: #E4EEEC;
   --brick: #B14A3A; --brick-soft: #F7E9E6; --amber: #C98A2E; --amber-soft: #FBF0DE;
   --display: 'Space Grotesk', sans-serif; --body: 'IBM Plex Sans', sans-serif;
   --mono: 'IBM Plex Mono', monospace; --radius: 8px;
@@ -114,4 +114,9 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .search-box:focus {
   border-color: var(--scrub);
   outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand .pulse-dot { animation: none; opacity: 0.8; }
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

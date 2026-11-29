@@ -236,7 +236,7 @@ function render() {
           if (i === current) c += " current";
           else if (answers[item.question_id]) c += " answered";
           if (flags.includes(item.question_id)) c += " flagged";
-          return `<button class="${c}" onclick="jumpTo(${i})">${i+1}</button>`;
+          return `<button class="${c}" aria-label="Go to question ${i+1}" onclick="jumpTo(${i})">${i+1}</button>`;
         }).join("")}</div>
     </div>
   `;
