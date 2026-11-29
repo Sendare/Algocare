@@ -7,58 +7,72 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css">
 <style>
-  .dashboard-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
-  .dashboard-header h1 { margin: 0; font-size: 1.75rem; }
-  .dashboard-header p { margin: 4px 0 0 0; color: var(--ink-soft); font-size: 1rem; }
-  .logout-btn { background: none; border: 1px solid var(--grey-line); padding: 8px 16px; border-radius: var(--radius); color: var(--ink-soft); cursor: pointer; font-size: 0.85rem; font-weight: 600; }
-  .logout-btn:hover { background: var(--paper); }
+  /* Dashboard Header */
+  .dash-header { display: flex; align-items: center; gap: 20px; margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px solid var(--grey-line); }
+  .dash-avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--scrub-soft); color: var(--scrub); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 700; border: 2px solid var(--scrub); overflow: hidden; flex-shrink: 0;}
+  .dash-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .dash-greeting h1 { margin: 0 0 4px 0; font-size: 1.8rem; color: var(--ink); }
+  .dash-greeting p { margin: 0; color: var(--ink-soft); font-size: 0.95rem; }
+  .admin-btn { display:inline-flex; align-items:center; gap:8px; background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none; font-size:0.85rem; margin-left: auto; box-shadow: var(--shadow-sm); }
 
-  .program-switcher { display: flex; gap: 8px; margin-bottom: 32px; overflow-x: auto; padding-bottom: 8px; }
-  .prog-tab { padding: 10px 20px; background: var(--card); border: 1px solid var(--grey-line); border-radius: var(--radius); font-weight: 600; cursor: pointer; color: var(--ink-soft); white-space: nowrap; transition: all 0.2s; }
-  .prog-tab.active { background: var(--scrub); color: #fff; border-color: var(--scrub); }
+  /* Segmented Control */
+  .segmented-control { display: flex; background: var(--grey-line); padding: 4px; border-radius: 10px; margin-bottom: 32px; position: relative; overflow-x: auto; }
+  .prog-tab { flex: 1; padding: 10px 16px; background: none; border: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; color: var(--ink-soft); cursor: pointer; transition: all 0.2s; white-space: nowrap; position: relative; z-index: 10; text-align: center; }
+  .prog-tab.active { color: var(--ink); background: var(--card); box-shadow: var(--shadow-sm); }
 
-  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px; }
-  .stat-card { background: var(--card); padding: 16px; border-radius: var(--radius); border: 1px solid var(--grey-line); text-align: center; }
-  .stat-value { font-family: var(--mono); font-size: 1.5rem; font-weight: 700; color: var(--scrub); margin-bottom: 4px; }
-  .stat-label { font-size: 0.75rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; }
+  /* Stats Grid */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 32px; }
+  .stat-card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid var(--grey-line); display: flex; flex-direction: column; justify-content: center; }
+  .stat-card.primary { grid-column: span 3; background: var(--scrub); color: #fff; border: none; flex-direction: row; align-items: center; justify-content: space-between; padding: 24px; }
+  @media (min-width: 600px) { .stat-card.primary { grid-column: span 1; flex-direction: column; align-items: flex-start; justify-content: center; padding: 20px; } }
+  
+  .stat-label { font-size: 0.8rem; color: var(--grey); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .stat-value { font-family: var(--mono); font-size: 1.8rem; font-weight: 700; color: var(--ink); }
+  
+  .stat-card.primary .stat-label { color: rgba(255,255,255,0.8); }
+  .stat-card.primary .stat-value { color: #fff; font-size: 2.2rem; }
+  .stat-card.secondary .stat-value { font-size: 1.4rem; }
 
+  /* Mode Cards */
   .mode-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 32px; }
   @media (min-width: 600px) { .mode-grid { grid-template-columns: 1fr 1fr; } }
-  .mode-card { background: var(--card); padding: 24px; border-radius: 12px; border: 1px solid var(--grey-line); text-decoration: none; color: var(--ink); transition: all 0.2s; display: flex; flex-direction: column; gap: 8px; }
-  .mode-card:hover { border-color: var(--scrub); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(47,111,98,0.1); }
-  .mode-icon { font-size: 2rem; margin-bottom: 8px; }
-  .mode-card h3 { margin: 0; font-size: 1.1rem; color: var(--scrub); }
-  .mode-card p { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
-
-  .recent-section { background: var(--card); padding: 20px; border-radius: var(--radius); border: 1px solid var(--grey-line); }
-  .recent-section h3 { margin-top: 0; margin-bottom: 16px; font-size: 1rem; }
-  .recent-list { list-style: none; padding: 0; margin: 0; }
-  .recent-list li { padding: 8px 0; border-bottom: 1px solid var(--grey-line); font-size: 0.9rem; display: flex; justify-content: space-between; }
-  .recent-list li:last-child { border-bottom: none; }
+  .mode-card { background: var(--card); padding: 24px; border-radius: 12px; border: 1px solid var(--grey-line); text-decoration: none; color: var(--ink); transition: all 0.2s; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-sm); position: relative; overflow: hidden;}
+  .mode-card:hover { border-color: var(--scrub); transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .mode-card.wide { grid-column: 1 / -1; }
+  .mode-card.wide:hover { background: var(--scrub-soft); }
+  .mode-icon { width: 48px; height: 48px; background: var(--paper); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--scrub); border: 1px solid var(--grey-line); }
+  .mode-card h3 { margin: 0; font-size: 1.15rem; color: var(--ink); }
+  .mode-card p { margin: 0; font-size: 0.9rem; color: var(--ink-soft); line-height: 1.5; }
   
-  .admin-btn { display:inline-block; background:var(--ink); color:#fff; padding:10px 16px; border-radius:6px; font-weight:700; text-decoration:none; font-size:0.9rem; }
-  .admin-btn:hover { opacity: 0.9; text-decoration: none; }
+  .arrow-btn { position: absolute; bottom: 24px; right: 24px; color: var(--scrub); font-weight: bold; font-size: 1.2rem; }
+
+  /* Recent Scores */
+  .recent-section { background: var(--card); padding: 24px; border-radius: 12px; border: 1px solid var(--grey-line); }
+  .recent-section h3 { margin-top: 0; margin-bottom: 16px; font-size: 1.1rem; color: var(--ink); }
+  .recent-list { list-style: none; padding: 0; margin: 0; }
+  .recent-list li { padding: 12px 0; border-bottom: 1px solid var(--grey-line); display: flex; justify-content: space-between; align-items: center; }
+  .recent-list li:last-child { border-bottom: none; }
 </style>
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#F7F8F7">
 </head>
 <body>
 <div class="topbar">
-  <a href="/index.html" class="brand" style="text-decoration:none;"><span class="pulse-dot"></span>Algocare</a>
+  <a href="/dashboard.html" class="brand" style="text-decoration:none;"><span class="pulse-dot"></span>Algocare</a>
   <div id="authSlot"></div>
 </div>
 
 <div class="container">
-  <div class="dashboard-header">
-    <div>
-      <h1 id="greeting">Welcome!</h1>
-      <p>Select a program to start studying.</p>
+  <!-- Dashboard Header -->
+  <div class="dash-header">
+    <div class="dash-avatar" id="dashAvatar">A</div>
+    <div class="dash-greeting">
+      <h1 id="greeting">Loading...</h1>
+      <p>Ready to continue your learning journey?</p>
     </div>
     <div id="adminBtnContainer"></div>
   </div>
 
-  <!-- Program Switcher -->
-  <div class="program-switcher" id="programSwitcher">
+  <!-- Segmented Control -->
+  <div class="segmented-control" id="programSwitcher">
     <button class="prog-tab active" data-prog="nursing">Nursing</button>
     <button class="prog-tab" data-prog="midwifery">Midwifery</button>
     <button class="prog-tab" data-prog="public-health">Public Health</button>
@@ -66,41 +80,56 @@
 
   <!-- Quick Stats -->
   <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-value" id="stat-streak"><div class="skeleton" style="width: 40px; height: 24px; display:inline-block;"></div></div>
+    <div class="stat-card primary">
+      <div class="stat-label">Average Score</div>
+      <div class="stat-value" id="stat-score"><div class="skeleton" style="width: 60px; height: 28px; background: rgba(255,255,255,0.2);"></div></div>
+    </div>
+    <div class="stat-card secondary">
       <div class="stat-label">Day Streak</div>
+      <div class="stat-value" id="stat-streak"><div class="skeleton" style="width: 40px; height: 20px;"></div></div>
     </div>
-    <div class="stat-card">
-      <div class="stat-value" id="stat-qs"><div class="skeleton" style="width: 40px; height: 24px; display:inline-block;"></div></div>
+    <div class="stat-card secondary">
       <div class="stat-label">Qs Today</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value" id="stat-score"><div class="skeleton" style="width: 40px; height: 24px; display:inline-block;"></div></div>
-      <div class="stat-label">Avg. Score</div>
+      <div class="stat-value" id="stat-qs"><div class="skeleton" style="width: 40px; height: 20px;"></div></div>
     </div>
   </div>
 
   <!-- Main Action Cards -->
   <div class="mode-grid">
     <a href="#" id="link-articles" class="mode-card">
-      <div class="mode-icon" style="background:var(--paper); width:48px; height:48px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:1px solid var(--grey-line);"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--scrub)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg></div>
+      <div class="mode-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+      </div>
       <h3>Study Articles</h3>
       <p>Read topics and test yourself on specific concepts.</p>
+      <div class="arrow-btn">→</div>
     </a>
+    
     <a href="#" id="link-practice" class="mode-card">
-      <div class="mode-icon" style="background:var(--paper); width:48px; height:48px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:1px solid var(--grey-line);"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--scrub)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg></div>
+      <div class="mode-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+      </div>
       <h3>Practice Mode</h3>
       <p>Take custom practice tests by selecting specific courses.</p>
+      <div class="arrow-btn">→</div>
     </a>
-    <a href="#" id="link-realfeel" class="mode-card" style="grid-column: 1 / -1;">
-      <div class="mode-icon" style="background:var(--paper); width:48px; height:48px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:1px solid var(--grey-line);"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--scrub)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></div>
-      <h3>Real-Feel Exam</h3>
+    
+    <a href="#" id="link-realfeel" class="mode-card wide" style="background: var(--paper); border-color: var(--scrub);">
+      <div class="mode-icon" style="background: var(--card);">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+      </div>
+      <h3 style="color: var(--scrub);">Real-Feel Exam</h3>
       <p>Simulate the actual CBT exam with 250 mixed questions and a strict timer.</p>
+      <div class="arrow-btn">→</div>
     </a>
-    <a href="#" id="link-leaderboard" class="mode-card" style="grid-column: 1 / -1; background: var(--paper); border-color: var(--scrub);">
-      <div class="mode-icon" style="background:var(--paper); width:48px; height:48px; display:flex; align-items:center; justify-content:center; border-radius:12px; border:1px solid var(--grey-line);"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--scrub)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"></path></svg></div>
+
+    <a href="#" id="link-leaderboard" class="mode-card wide" style="background: var(--card);">
+      <div class="mode-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"></path></svg>
+      </div>
       <h3>Leaderboard</h3>
       <p>See how you rank against other students in your program.</p>
+      <div class="arrow-btn">→</div>
     </a>
   </div>
 
@@ -108,7 +137,8 @@
   <div class="recent-section">
     <h3>Recent Scores</h3>
     <ul class="recent-list" id="recentScoresList">
-      <li><div class="skeleton skeleton-text" style="width: 80%;"></div></li><li><div class="skeleton skeleton-text" style="width: 60%;"></div></li>
+      <li><div class="skeleton skeleton-text" style="width: 80%;"></div></li>
+      <li><div class="skeleton skeleton-text" style="width: 60%;"></div></li>
     </ul>
   </div>
 </div>
@@ -118,34 +148,9 @@
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
+    navigator.serviceWorker.register("/sw.js", { scope: "/", updateCache: "none" }).catch(() => {});
   });
 }
 </script>
-
-<!-- Welcome Modal for New Users -->
-<div id="welcomeModal" class="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 1000;">
-  <div class="modal-content" style="background: var(--card); padding: 32px; border-radius: 12px; max-width: 450px; width: 90%; box-shadow: var(--shadow); text-align: left;">
-    <h2 style="color: var(--scrub); margin-top: 0; font-size: 1.5rem;">Welcome to Algocare! 👋</h2>
-    <p style="color: var(--ink-soft); font-size: 0.95rem; margin-bottom: 20px;">Here is a quick guide to get you started on your journey to passing your exams:</p>
-    
-    <ul style="list-style: none; padding: 0; margin: 0 0 24px 0; display: flex; flex-direction: column; gap: 16px;">
-      <li style="display: flex; gap: 12px; align-items: flex-start;">
-        <div style="background: var(--scrub-soft); color: var(--scrub); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0; font-size: 0.8rem;">1</div>
-        <div><strong style="color: var(--ink);">Switch Programs:</strong> <span style="color: var(--ink-soft); font-size: 0.9rem;">Use the tabs above to study Nursing, Midwifery, or Public Health (coming soon).</span></div>
-      </li>
-      <li style="display: flex; gap: 12px; align-items: flex-start;">
-        <div style="background: var(--scrub-soft); color: var(--scrub); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0; font-size: 0.8rem;">2</div>
-        <div><strong style="color: var(--ink);">Study & Practice:</strong> <span style="color: var(--ink-soft); font-size: 0.9rem;">Read articles, take custom practice tests, or simulate a real CBT exam.</span></div>
-      </li>
-      <li style="display: flex; gap: 12px; align-items: flex-start;">
-        <div style="background: var(--scrub-soft); color: var(--scrub); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0; font-size: 0.8rem;">3</div>
-        <div><strong style="color: var(--ink);">Track Progress:</strong> <span style="color: var(--ink-soft); font-size: 0.9rem;">Watch your scores climb and compete on the Leaderboard!</span></div>
-      </li>
-    </ul>
-
-    <button class="btn btn-primary" style="width: 100%; padding: 14px; font-size: 1rem;" onclick="closeWelcomeModal()">Let's Go!</button>
-  </div>
-</div>
 </body>
 </html>

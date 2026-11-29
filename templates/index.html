@@ -1,12 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>
-  if (window.location.hash && window.location.hash.includes("type=recovery")) {
-    window.location.href = "/update-password.html" + window.location.hash;
-  }
-</script>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Algocare — Pass Your Nursing & Midwifery Exams</title>
@@ -14,36 +8,69 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css">
 <style>
-  .hero { text-align: center; padding: 80px 20px 60px; max-width: 800px; margin: 0 auto; }
-  .hero h1 { font-size: 2.8rem; margin-bottom: 20px; line-height: 1.1; letter-spacing: -0.02em; }
-  .hero p { font-size: 1.15rem; color: var(--ink-soft); margin-bottom: 32px; max-width: 600px; margin-inline: auto; }
+  /* Background gradient */
+  body { background: linear-gradient(180deg, #F9F8F6 0%, #F0EFED 100%); }
+  
+  /* Hero Section */
+  .hero-wrapper { max-width: 1100px; margin: 0 auto; padding: 60px 20px; display: flex; flex-direction: column; gap: 40px; align-items: center; }
+  @media (min-width: 900px) { .hero-wrapper { flex-direction: row; padding: 100px 20px; justify-content: space-between; } }
+  
+  .hero-content { flex: 1; max-width: 550px; text-align: center; }
+  @media (min-width: 900px) { .hero-content { text-align: left; } }
+  
+  .hero-label { display: inline-block; background: var(--scrub-soft); color: var(--scrub); font-family: var(--mono); font-size: 0.75rem; font-weight: 700; padding: 6px 12px; border-radius: 4px; margin-bottom: 16px; letter-spacing: 0.05em; }
+  .hero-content h1 { font-size: 3rem; line-height: 1.1; margin-bottom: 20px; color: var(--ink); letter-spacing: -0.03em; }
+  .hero-content p { font-size: 1.15rem; color: var(--ink-soft); margin-bottom: 32px; line-height: 1.6; }
+  
   .hero-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .hero-btns a { padding: 14px 28px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 1rem; transition: all 0.2s; }
-  .btn-primary { background: var(--scrub); color: #fff; border: 1px solid var(--scrub); }
-  .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
-  .btn-secondary { background: var(--card); color: var(--ink); border: 1px solid var(--grey-line); }
-  .btn-secondary:hover { background: var(--paper); transform: translateY(-1px); }
+  @media (min-width: 900px) { .hero-btns { justify-content: flex-start; } }
+  .btn-hero { padding: 16px 32px; border-radius: 8px; font-weight: 700; font-size: 1.05rem; text-decoration: none; transition: all 0.2s; }
+  .btn-hero.primary { background: var(--scrub); color: #fff; box-shadow: 0 4px 12px rgba(33, 89, 71, 0.2); border: 1px solid var(--scrub); }
+  .btn-hero.primary:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(33, 89, 71, 0.3); text-decoration: none; }
+  .btn-hero.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--grey-line); }
+  .btn-hero.secondary:hover { background: var(--paper); text-decoration: none; }
+
+  /* UI Mockup */
+  .hero-mockup { flex: 1; width: 100%; max-width: 450px; position: relative; perspective: 1000px; }
+  @media (min-width: 900px) { .hero-mockup { transform: rotateY(-5deg); } }
   
-  .features { display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 1000px; margin: 0 auto 100px; padding: 0 20px; }
+  .mockup-card { background: var(--card); border-radius: 12px; box-shadow: 0 20px 40px rgba(22, 35, 46, 0.1), 0 1px 3px rgba(22, 35, 46, 0.05); border: 1px solid var(--grey-line); overflow: hidden; }
+  .mockup-header { background: var(--paper); border-bottom: 1px solid var(--grey-line); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+  .mockup-timer { font-family: var(--mono); font-weight: 700; color: var(--scrub); background: var(--card); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--grey-line); }
+  .mockup-body { padding: 24px; }
+  .mockup-qnum { font-family: var(--mono); font-size: 0.8rem; color: var(--grey); margin-bottom: 12px; }
+  .mockup-qtext { font-size: 1.05rem; font-weight: 600; color: var(--ink); margin-bottom: 20px; line-height: 1.4; }
+  .mockup-opt { padding: 12px 16px; border: 1px solid var(--grey-line); border-radius: 8px; margin-bottom: 10px; font-size: 0.9rem; color: var(--ink-soft); display: flex; align-items: center; gap: 12px; }
+  .mockup-opt.active { border-color: var(--scrub); background: var(--scrub-soft); color: var(--scrub); font-weight: 600; }
+  .mockup-circle { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--grey-line); display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; }
+  .mockup-opt.active .mockup-circle { background: var(--scrub); color: #fff; border-color: var(--scrub); }
+  .mockup-footer { padding: 16px 24px; border-top: 1px solid var(--grey-line); display: flex; justify-content: space-between; background: var(--paper); }
+  .mockup-btn { padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; border: none; }
+  .mockup-btn.next { background: var(--scrub); color: #fff; }
+
+  /* Credibility Bar */
+  .credibility { background: var(--card); border-top: 1px solid var(--grey-line); border-bottom: 1px solid var(--grey-line); padding: 32px 20px; }
+  .credibility-inner { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; text-align: center; }
+  @media (min-width: 600px) { .credibility-inner { grid-template-columns: repeat(4, 1fr); } }
+  .cred-item h3 { font-size: 1.8rem; color: var(--scrub); margin-bottom: 4px; }
+  .cred-item p { font-size: 0.85rem; color: var(--ink-soft); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  /* Features */
+  .features-wrapper { max-width: 1000px; margin: 0 auto; padding: 80px 20px; }
+  .features-wrapper h2 { text-align: center; font-size: 2rem; margin-bottom: 40px; }
+  .features { display: grid; grid-template-columns: 1fr; gap: 24px; }
   @media (min-width: 768px) { .features { grid-template-columns: 1fr 1fr 1fr; } }
-  
-  .feature-card { background: var(--card); padding: 32px 24px; border-radius: 12px; border: 1px solid var(--grey-line); box-shadow: var(--shadow); transition: transform 0.2s; }
-  .feature-card:hover { transform: translateY(-4px); }
-  .feature-icon { font-size: 2.5rem; margin-bottom: 16px; }
+  .feature-card { background: var(--card); padding: 32px; border-radius: 12px; border: 1px solid var(--grey-line); transition: transform 0.2s, box-shadow 0.2s; }
+  .feature-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+  .feature-icon { width: 48px; height: 48px; background: var(--scrub-soft); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--scrub); margin-bottom: 20px; }
   .feature-card h3 { color: var(--ink); margin-bottom: 8px; font-size: 1.2rem; }
-  .feature-card p { color: var(--ink-soft); font-size: 0.95rem; margin: 0; line-height: 1.5; }
-  
-  .footer { text-align: center; padding: 40px 20px; border-top: 1px solid var(--grey-line); font-size: 0.85rem; color: var(--ink-soft); }
-  .footer a { color: var(--scrub); text-decoration: none; margin: 0 8px; }
+  .feature-card p { color: var(--ink-soft); font-size: 0.95rem; line-height: 1.6; margin: 0; }
 </style>
 <script>
-  // SAFETY NET: Catch password recovery tokens and redirect instantly
   if (window.location.hash && window.location.hash.includes("type=recovery")) {
     window.location.href = "/update-password.html" + window.location.hash;
   }
 </script>
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#F7F8F7">
 </head>
 <body>
 <div class="topbar">
@@ -51,42 +78,78 @@
   <div id="authSlot"></div>
 </div>
 
-<div class="hero">
-  <h1>Master your Nursing, Midwifery & Public Health exams.</h1>
-  <p>Ace your NMCN exams, ND/HND, and BNSc tests with curated study articles, practice tests, and real-feel CBT simulations.</p>
-  <div class="hero-btns">
-    <a href="/signup.html" class="btn-primary">Get Started Free</a>
-    <a href="/login.html" class="btn-secondary">Log In</a>
+<div class="hero-wrapper">
+  <div class="hero-content">
+    <span class="hero-label">TRUSTED BY NIGERIAN STUDENTS</span>
+    <h1>Master your Nursing & Midwifery exams.</h1>
+    <p>Ace your NMCN exams, ND/HND, and BNSc tests with curated study articles, realistic practice tests, and real-feel CBT simulations.</p>
+    <div class="hero-btns">
+      <a href="/signup.html" class="btn-hero primary">Get Started Free</a>
+      <a href="/login.html" class="btn-hero secondary">Log In</a>
+    </div>
+  </div>
+
+  <div class="hero-mockup">
+    <div class="mockup-card">
+      <div class="mockup-header">
+        <div style="font-weight:700; color:var(--scrub); font-size:0.9rem;">Algocare CBT</div>
+        <div class="mockup-timer">01:45:30</div>
+      </div>
+      <div class="mockup-body">
+        <div class="mockup-qnum">Question 12 of 250</div>
+        <div class="mockup-qtext">What is the primary skin layer targeted during an intradermal injection?</div>
+        <div class="mockup-opt"><div class="mockup-circle">A</div> The dermis layer</div>
+        <div class="mockup-opt"><div class="mockup-circle">B</div> The epidermis layer</div>
+        <div class="mockup-opt active"><div class="mockup-circle">C</div> The subcutaneous layer</div>
+        <div class="mockup-opt"><div class="mockup-circle">D</div> The muscle tissue layer</div>
+      </div>
+      <div class="mockup-footer">
+        <button class="mockup-btn" style="background:var(--card); border:1px solid var(--grey-line); color:var(--ink-soft);">Prev</button>
+        <button class="mockup-btn next">Next</button>
+      </div>
+    </div>
   </div>
 </div>
 
-<div class="features">
-  <div class="feature-card">
-    <div class="feature-icon" style="color: var(--scrub);">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-    </div>
-    <h3>Study Articles</h3>
-    <p>3,500+ topics covering the full curriculum, from Anatomy to Public Health.</p>
-  </div>
-  <div class="feature-card">
-    <div class="feature-icon" style="color: var(--scrub);">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
-    </div>
-    <h3>Practice Mode</h3>
-    <p>Choose specific courses, the number of questions, and set your own time limit. Get instant explanations.</p>
-  </div>
-  <div class="feature-card">
-    <div class="feature-icon" style="color: var(--scrub);">
-      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-    </div>
-    <h3>Real-Feel Exam</h3>
-    <p>Simulate the actual CBT exam with 250 mixed questions, strict timing, and a question palette.</p>
+<div class="credibility">
+  <div class="credibility-inner">
+    <div class="cred-item"><h3>3,500+</h3><p>Study Topics</p></div>
+    <div class="cred-item"><h3>28,000+</h3><p>Practice Questions</p></div>
+    <div class="cred-item"><h3>100+</h3><p>Real-Feel Exams</p></div>
+    <div class="cred-item"><h3>100%</h3><p>Free Access</p></div>
   </div>
 </div>
 
-<div class="footer">
+<div class="features-wrapper">
+  <h2>Everything you need to pass</h2>
+  <div class="features">
+    <div class="feature-card">
+      <div class="feature-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+      </div>
+      <h3>Study Articles</h3>
+      <p>Deep dive into every course in the curriculum, from Anatomy to Community Health, with clear, concise explanations.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+      </div>
+      <h3>Practice Mode</h3>
+      <p>Choose specific courses, set your own time limit, and get instant explanations for every question.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+      </div>
+      <h3>Real-Feel Exam</h3>
+      <p>Simulate the actual CBT exam with 250 mixed questions, strict timing, and a question palette to flag difficult items.</p>
+    </div>
+  </div>
+</div>
+
+<div class="footer" style="text-align: center; padding: 40px 20px; border-top: 1px solid var(--grey-line); font-size: 0.85rem; color: var(--ink-soft);">
   <p>© 2026 Algocare. Built for Nigerian students.</p>
-  <p><a href="/privacy.html">Privacy Policy</a> • <a href="/terms.html">Terms & Disclaimer</a></p>
+  <p><a href="/privacy.html" style="color: var(--scrub); text-decoration: none;">Privacy Policy</a> • <a href="/terms.html" style="color: var(--scrub); text-decoration: none;">Terms & Disclaimer</a></p>
 </div>
 
 <script src="/assets/auth.js"></script>

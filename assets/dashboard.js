@@ -39,6 +39,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   document.getElementById("greeting").textContent = displayName;
+  
+  // Set Dashboard Avatar
+  const dashAvatar = document.getElementById("dashAvatar");
+  if (dashAvatar) {
+    const avatarUrl = user.user_metadata?.avatar_url;
+    if (avatarUrl) {
+      dashAvatar.innerHTML = `<img src="${avatarUrl}" alt="Profile">`;
+    } else {
+      dashAvatar.textContent = displayName.charAt(0).toUpperCase();
+    }
+  }
 
   // 2. Inject Admin Button securely via Worker
   try {
