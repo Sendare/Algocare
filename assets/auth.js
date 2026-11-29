@@ -29,7 +29,6 @@ async function signUp(name, email, password) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.msg || data.error_description || "Signup failed");
-
   if (data.access_token) {
     saveSession(data);
     localStorage.setItem("algocare_uid", data.user.id);
@@ -45,7 +44,6 @@ async function logIn(email, password) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error_description || data.msg || "Login failed");
-
   saveSession(data);
   localStorage.setItem("algocare_uid", data.user.id);
   return data;
@@ -62,11 +60,7 @@ async function refreshSession() {
       body: JSON.stringify({ refresh_token: session.refresh_token })
     });
     
-    if (res.status === 400 || res.status === 401) {
-      logOut();
-      return null;
-    }
-    
+    if (res.status === 400 || res.status === 401) { logOut(); return null; }
     if (!res.ok) throw new Error("Server error");
     
     const data = await res.json();
@@ -108,7 +102,6 @@ async function fetchWithAuth(url, options = {}) {
     if (!refreshPromise) {
       refreshPromise = refreshSession().finally(() => { refreshPromise = null; });
     }
-    
     const newSession = await refreshPromise;
     
     if (newSession && newSession.access_token) {
@@ -124,8 +117,6 @@ async function fetchWithAuth(url, options = {}) {
 async function handleAuthHash() {
   if (window.location.hash && window.location.hash.includes("access_token=")) {
     const hashParams = new URLSearchParams(window.location.hash.substring(1));
-    
-    // Catch password recovery links and redirect to update-password.html
     if (hashParams.get("type") === "recovery") {
       window.location.href = `/update-password.html${window.location.hash}`;
       return;
@@ -165,10 +156,8 @@ window.addEventListener("DOMContentLoaded", () => {
   const user = getUser();
   if (user) {
     const name = user.user_metadata?.username || user.user_metadata?.name || user.email.split('@')[0];
-    const avatarUrl = user.user_metadata?.avatar_url;
- height:100%; object-fit:cover;">`
-      : `<span>${esc((user.user_metadata?.name || name).charAt(0).toUpperCase())}</span>`;
-
+    
+    // Premium text-only pill menu
     authSlot.innerHTML = `
       <div style="position: relative; display: inline-block;">
         <button id="avatarBtn" style="display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--grey-line); padding: 8px 16px; border-radius: 24px; cursor: pointer; box-shadow: var(--shadow-sm); transition: all 0.2s;">
@@ -201,17 +190,4 @@ window.addEventListener("DOMContentLoaded", () => {
   } else {
     authSlot.innerHTML = `<a href="/login" style="color:var(--scrub); font-weight:600;">Log In</a>`;
   }
-
-  // --- AUTH-AWARE LINKS ---
-  // If user is logged in, change hardcoded landing page links to dashboard
-  if (user) {
-    document.querySelectorAll('a').forEach(a => {
-      const href = a.getAttribute('href');
-      // If it's the brand logo or a "Home" link pointing to index.html
-      if (href === '/index.html' || href === 'index.html' || href === '/' || (a.classList.contains('brand') && href !== '/dashboard.html')) {
-        a.setAttribute('href', '/dashboard.html');
-      }
-    });
-  }
-  // ------------------------
 });
