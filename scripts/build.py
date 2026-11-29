@@ -9,6 +9,8 @@ from pathlib import Path
 
 # --- Absolute Paths ---
 ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.append(str(ROOT_DIR))
+from utils.weighted_sampling import build_weighted_pool, sample_without_replacement
 TEMPLATES_DIR = ROOT_DIR / "templates"
 ASSETS_DIR = ROOT_DIR / "assets"
 DOCS_DIR = ROOT_DIR / "docs"
