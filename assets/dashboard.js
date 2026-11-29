@@ -84,18 +84,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       
       const data = await res.json();
       if (data.length === 0) {
-        statQs.textContent = "0"; statScore.textContent = "0%"; statStreak.textContent = "🔥 0";
+        statQs.innerHTML = "0"; statScore.innerHTML = "0%"; statStreak.innerHTML = "🔥 0";
         recentList.innerHTML = `<li style="padding: 8px 0; color: var(--ink-soft);">No tests taken yet.</li>`;
         return;
       }
 
       // Local Date (YYYY-MM-DD)
       const today = new Date().toLocaleDateString('en-CA'); 
-      statQs.textContent = data.filter(d => new Date(d.created_at).toLocaleDateString('en-CA') === today).reduce((sum, d) => sum + (d.attempted || d.question_count || 0), 0);
+      statQs.innerHTML = data.filter(d => new Date(d.created_at).toLocaleDateString('en-CA') === today).reduce((sum, d) => sum + (d.attempted || d.question_count || 0), 0);
       
       const totalCorrect = data.reduce((sum, d) => sum + d.correct, 0);
       const totalQuestions = data.reduce((sum, d) => sum + d.question_count, 0);
-      statScore.textContent = totalQuestions > 0 ? `${Math.round((totalCorrect / totalQuestions) * 100)}%` : "0%";
+      statScore.innerHTML = totalQuestions > 0 ? `${Math.round((totalCorrect / totalQuestions) * 100)}%` : "0%";
       
       // Calculate Consecutive Streak
       const dates = [...new Set(data.map(d => new Date(d.created_at).toLocaleDateString('en-CA')))].sort().reverse();
@@ -111,7 +111,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           } else { break; }
         }
       }
-      statStreak.textContent = `🔥 ${streak}`;
+      statStreak.innerHTML = `🔥 ${streak}`;
 
       recentList.innerHTML = data.slice(0, 3).map(r => {
         const pct = Math.round((r.correct / r.question_count) * 100);

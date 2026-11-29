@@ -26,10 +26,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const data = await res.json();
 
     // Populate Stats
-    document.getElementById("total-users").textContent = data.users.length;
-    document.getElementById("total-feedback").textContent = data.totalFeedback;
+    document.getElementById("total-users").innerHTML = data.users.length;
+    document.getElementById("total-feedback").innerHTML = data.totalFeedback;
     // Count only 'finished' tests for total tests
-    document.getElementById("total-tests").textContent = data.totalLogs;
+    document.getElementById("total-tests").innerHTML = data.totalLogs;
 
     // Populate Users Table
     const usersBody = document.getElementById("users-body");

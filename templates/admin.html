@@ -39,9 +39,9 @@
   <h1 style="margin-bottom: 24px;">Admin Dashboard</h1>
   
   <div class="admin-grid">
-    <div class="stat-card"><div class="stat-value" id="total-users">-</div><div class="stat-label">Total Users</div></div>
-    <div class="stat-card"><div class="stat-value" id="total-tests">-</div><div class="stat-label">Tests Taken</div></div>
-    <div class="stat-card"><div class="stat-value" id="total-feedback">-</div><div class="stat-label">Feedback</div></div>
+    <div class="stat-card"><div class="stat-value" id="total-users"><div class="skeleton" style="width: 40px; height: 24px; display:inline-block;"></div></div><div class="stat-label">Total Users</div></div>
+    <div class="stat-card"><div class="stat-value" id="total-tests"><div class="skeleton" style="width: 40px; height: 24px; display:inline-block;"></div></div><div class="stat-label">Tests Taken</div></div>
+    <div class="stat-card"><div class="stat-value" id="total-feedback"><div class="skeleton" style="width: 40px; height: 24px; display:inline-block;"></div></div><div class="stat-label">Feedback</div></div>
   </div>
 
   <div class="tabs">
@@ -51,7 +51,11 @@
     <button class="tab-btn" onclick="switchTab('articles')">Articles Read</button>
   </div>
 
-  <div id="loading" style="text-align:center; padding: 40px; color: var(--grey);">Loading admin data...</div>
+  <div id="loading" style="padding: 20px 0;">
+      <div class="skeleton skeleton-card" style="height: 80px;"></div>
+      <div class="skeleton skeleton-card" style="height: 80px;"></div>
+      <div class="skeleton skeleton-card" style="height: 80px;"></div>
+    </div>
 
   <div id="tab-users" class="tab-content">
     <div style="overflow-x:auto;"><table>

@@ -46,9 +46,18 @@
     </div>
   </div>
 
-  <div id="leaderboardContainer">
-    <div class="loading">Loading scores...</div>
-  </div>
+  
+<div id="leaderboardContainer">
+  <table class="lb-table">
+    <thead><tr><th>Rank</th><th>Student</th><th style="text-align:right;">Score</th></tr></thead>
+    <tbody>
+      <tr><td><div class="skeleton skeleton-text" style="width: 20px;"></div></td><td><div class="skeleton skeleton-text" style="width: 120px;"></div></td><td><div class="skeleton skeleton-text" style="width: 40px; float:right;"></div></td></tr>
+      <tr><td><div class="skeleton skeleton-text" style="width: 20px;"></div></td><td><div class="skeleton skeleton-text" style="width: 100px;"></div></td><td><div class="skeleton skeleton-text" style="width: 40px; float:right;"></div></td></tr>
+      <tr><td><div class="skeleton skeleton-text" style="width: 20px;"></div></td><td><div class="skeleton skeleton-text" style="width: 140px;"></div></td><td><div class="skeleton skeleton-text" style="width: 40px; float:right;"></div></td></tr>
+    </tbody>
+  </table>
+</div>
+
 </div>
 
 <script src="/assets/auth.js"></script>
