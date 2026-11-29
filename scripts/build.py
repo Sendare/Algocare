@@ -106,6 +106,8 @@ PAGE_HEAD = """<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#F7F8F7">
 <script src="/assets/analytics.js"></script>
 <script src="/assets/auth.js"></script>
 </head>
