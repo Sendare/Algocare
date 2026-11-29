@@ -201,4 +201,17 @@ window.addEventListener("DOMContentLoaded", () => {
   } else {
     authSlot.innerHTML = `<a href="/login" style="color:var(--scrub); font-weight:600;">Log In</a>`;
   }
+
+  // --- AUTH-AWARE LINKS ---
+  // If user is logged in, change hardcoded landing page links to dashboard
+  if (user) {
+    document.querySelectorAll('a').forEach(a => {
+      const href = a.getAttribute('href');
+      // If it's the brand logo or a "Home" link pointing to index.html
+      if (href === '/index.html' || href === 'index.html' || href === '/' || (a.classList.contains('brand') && href !== '/dashboard.html')) {
+        a.setAttribute('href', '/dashboard.html');
+      }
+    });
+  }
+  // ------------------------
 });
