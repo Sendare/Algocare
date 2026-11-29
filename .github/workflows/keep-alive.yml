@@ -1,0 +1,15 @@
+name: Supabase Keep-Alive
+on:
+  schedule:
+    - cron: '0 0 */3 * *' # Runs every 3 days at midnight
+  workflow_dispatch: # Allows manual trigger
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Database
+        run: |
+          curl -s -X GET "https://uhrjtcocwejddtzyjyhr.supabase.co/rest/v1/exam_logs?select=id&limit=1" \
+          -H "apikey: sb_publishable_C_i1zk4P2phfIALmI6C7Iw_pYSMTGfQ" \
+          -H "Authorization: Bearer sb_publishable_C_i1zk4P2phfIALmI6C7Iw_pYSMTGfQ"
