@@ -172,8 +172,12 @@ window.addEventListener("DOMContentLoaded", () => {
 
     authSlot.innerHTML = `
       <div style="position: relative; display: inline-block;">
-        <button id="avatarBtn" style="width: 40px; height: 40px; border-radius: 50%; background: var(--scrub-soft); color: var(--scrub); border: 1px solid var(--scrub); font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0;">
-          ${avatarContent}
+        <button id="avatarBtn" style="display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--grey-line); padding: 4px 12px 4px 4px; border-radius: 24px; cursor: pointer; box-shadow: var(--shadow-sm); transition: all 0.2s;">
+          <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--scrub-soft); color: var(--scrub); display: flex; align-items: center; justify-content: center; font-weight: bold; overflow: hidden; flex-shrink: 0;">
+            ${avatarContent}
+          </div>
+          <span style="font-size: 0.85rem; font-weight: 600; color: var(--ink); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${esc(name.split(' ')[0])}</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
 
         <div id="avatarDropdown" style="display: none; position: absolute; right: 0; top: 50px; background: var(--card); border: 1px solid var(--grey-line); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); min-width: 180px; z-index: 100; overflow: hidden;">
