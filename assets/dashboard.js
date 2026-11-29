@@ -1,17 +1,12 @@
 const API_URL = "https://algocare-api.abdul01abdul03.workers.dev";
 
-window.closeWelcomeModal = function() {
-  document.getElementById("welcomeModal").style.display = "none";
-  localStorage.setItem("algocare_welcomed", "true");
-};
-
 document.addEventListener("DOMContentLoaded", async () => {
   const session = getSession();
   if (!session) { window.location.href = "/login"; return; }
 
   const user = session.user;
   
-  // 1. Fetch FRESH user data from Supabase to bypass any local cache issues
+  // 1. Fetch FRESH user data
   let displayName = "Student";
   try {
     const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
@@ -20,7 +15,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const freshUser = await res.json();
     const meta = freshUser.user_metadata || {};
     
-    // Fallback logic: Username -> First Name -> Email
     if (meta.username && meta.username.trim() !== "") {
       displayName = meta.username;
     } else if (meta.name && meta.name.trim() !== "") {
@@ -29,7 +23,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       displayName = freshUser.email.split('@')[0];
     }
     
-    // Keep localstorage in sync silently
     session.user.user_metadata = meta;
     localStorage.setItem("algocare_session", JSON.stringify(session));
     
@@ -50,10 +43,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       dashAvatar.textContent = displayName.charAt(0).toUpperCase();
     }
   }
-  
-  }
 
-  // 2. Inject Admin Button securely via Worker
+  // 2. Inject Admin Button
   try {
     const adminRes = await fetchWithAuth(`${API_URL}/check-admin`);
     if (adminRes.ok) {
@@ -62,7 +53,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const container = document.getElementById("adminBtnContainer");
         if (container) {
           container.innerHTML = `
-            <a href="/admin.html" style="display:inline-block; background:var(--ink); color:#fff; padding:10px 16px; border-radius:6px; font-weight:700; text-decoration:none; font-size:0.9rem;">
+            <a href="/admin.html" style="display:inline-flex; align-items:center; gap:8px; background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none; font-size:0.85rem; box-shadow: var(--shadow-sm);">
               🛡️ Admin Panel
             </a>`;
         }
@@ -90,10 +81,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const res = await fetchWithAuth(`${API_URL}/get-stats?program=${prog}`);
       
-      if (!res.ok) {
-        const errorText = await res.text();
-        throw new Error(`Worker Error ${res.status}: ${errorText}`);
-      }
+      if (!res.ok) throw new Error(`Worker Error ${res.status}`);
       
       const data = await res.json();
       if (data.length === 0) {
@@ -102,7 +90,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
       }
 
-      // Local Date (YYYY-MM-DD)
       const today = new Date().toLocaleDateString('en-CA'); 
       statQs.innerHTML = data.filter(d => new Date(d.created_at).toLocaleDateString('en-CA') === today).reduce((sum, d) => sum + (d.attempted || d.question_count || 0), 0);
       
@@ -110,7 +97,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       const totalQuestions = data.reduce((sum, d) => sum + d.question_count, 0);
       statScore.innerHTML = totalQuestions > 0 ? `${Math.round((totalCorrect / totalQuestions) * 100)}%` : "0%";
       
-      // Calculate Consecutive Streak
       const dates = [...new Set(data.map(d => new Date(d.created_at).toLocaleDateString('en-CA')))].sort().reverse();
       let streak = 0;
       const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('en-CA');
@@ -149,10 +135,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     tabs.forEach(t => t.classList.toggle("active", t.dataset.prog === prog));
-    linkArticles.href = `/${prog}/index.html`;
-    linkPractice.href = `/${prog}/cbt/practice-setup.html`;
-    linkRealfeel.href = `/${prog}/cbt/exam-setup.html`;
-    linkLeaderboard.href = `/leaderboard.html?prog=${prog}`;
+    if (linkArticles) linkArticles.href = `/${prog}/index.html`;
+    if (linkPractice) linkPractice.href = `/${prog}/cbt/practice-setup.html`;
+    if (linkRealfeel) linkRealfeel.href = `/${prog}/cbt/exam-setup.html`;
+    if (linkLeaderboard) linkLeaderboard.href = `/leaderboard.html?prog=${prog}`;
     
     localStorage.setItem("algocare_dashboard_prog", prog);
     updateStats(prog);

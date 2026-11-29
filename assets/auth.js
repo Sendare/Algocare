@@ -166,17 +166,13 @@ window.addEventListener("DOMContentLoaded", () => {
   if (user) {
     const name = user.user_metadata?.username || user.user_metadata?.name || user.email.split('@')[0];
     const avatarUrl = user.user_metadata?.avatar_url;
-    const avatarContent = avatarUrl
-      ? `<img src="${esc(avatarUrl)}" style="width:100%; height:100%; object-fit:cover;">`
+ height:100%; object-fit:cover;">`
       : `<span>${esc((user.user_metadata?.name || name).charAt(0).toUpperCase())}</span>`;
 
     authSlot.innerHTML = `
       <div style="position: relative; display: inline-block;">
-        <button id="avatarBtn" style="display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--grey-line); padding: 4px 12px 4px 4px; border-radius: 24px; cursor: pointer; box-shadow: var(--shadow-sm); transition: all 0.2s;">
-          <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--scrub-soft); color: var(--scrub); display: flex; align-items: center; justify-content: center; font-weight: bold; overflow: hidden; flex-shrink: 0;">
-            ${avatarContent}
-          </div>
-          <span style="font-size: 0.85rem; font-weight: 600; color: var(--ink); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${esc(name.split(' ')[0])}</span>
+        <button id="avatarBtn" style="display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--grey-line); padding: 8px 16px; border-radius: 24px; cursor: pointer; box-shadow: var(--shadow-sm); transition: all 0.2s;">
+          <span style="font-size: 0.85rem; font-weight: 600; color: var(--ink); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${esc(name.split(' ')[0])}</span>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--ink-soft)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
 
