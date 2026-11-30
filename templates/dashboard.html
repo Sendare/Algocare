@@ -20,16 +20,12 @@
   .prog-tab.active { color: var(--ink); background: var(--card); box-shadow: var(--shadow-sm); }
 
   /* Stats Grid */
-  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 32px; }
-  @media (min-width: 600px) { .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; } }
+  .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 24px; }
+  @media (min-width: 600px) { .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; } }
   
-  .stat-card { background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--grey-line); display: flex; flex-direction: column; justify-content: center; }
-  .stat-card.primary { background: var(--scrub); color: #fff; border: none; }
-  .stat-card.primary .stat-label { color: rgba(255,255,255,0.8); }
-  .stat-card.primary .stat-value { color: #fff; }
-  
-  .stat-label { font-size: 0.75rem; color: var(--grey); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
-  .stat-value { font-family: var(--mono); font-size: 1.4rem; font-weight: 700; color: var(--ink); }
+  .stat-card { background: var(--card); padding: 12px 8px; border-radius: 10px; border: 1px solid var(--grey-line); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; box-shadow: var(--shadow-sm); }
+  .stat-label { font-size: 0.65rem; color: var(--grey); font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 4px; line-height: 1.2; }
+  .stat-value { font-family: var(--mono); font-size: 1.3rem; font-weight: 700; color: var(--ink); }
 
   /* Mode Cards */
   .mode-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 32px; }
@@ -77,21 +73,21 @@
 
   <!-- Quick Stats -->
   <div class="stats-grid">
-    <div class="stat-card primary">
+    <div class="stat-card">
       <div class="stat-label">Average Score</div>
-      <div class="stat-value" id="stat-score"><div class="skeleton" style="width: 40px; height: 20px; background: rgba(255,255,255,0.2);"></div></div>
+      <div class="stat-value" id="stat-score"><div class="skeleton" style="width: 30px; height: 16px;"></div></div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Streak</div>
-      <div class="stat-value" id="stat-streak"><div class="skeleton" style="width: 40px; height: 20px;"></div></div>
+      <div class="stat-value" id="stat-streak"><div class="skeleton" style="width: 30px; height: 16px;"></div></div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">Qs Today</div>
-      <div class="stat-value" id="stat-qs"><div class="skeleton" style="width: 40px; height: 20px;"></div></div>
+      <div class="stat-label">Questions Today</div>
+      <div class="stat-value" id="stat-qs"><div class="skeleton" style="width: 30px; height: 16px;"></div></div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">Rank</div>
-      <div class="stat-value" id="stat-rank"><div class="skeleton" style="width: 40px; height: 20px;"></div></div>
+      <div class="stat-label">Leaderboard Rank</div>
+      <div class="stat-value" id="stat-rank"><div class="skeleton" style="width: 30px; height: 16px;"></div></div>
     </div>
   </div>
 

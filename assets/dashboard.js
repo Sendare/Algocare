@@ -110,9 +110,20 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (lbRes.ok) {
               const lbData = await lbRes.json();
               const myIndex = lbData.findIndex(r => r.user_id === user.id);
-              statRank.innerHTML = myIndex !== -1 ? `#${myIndex + 1}` : "N/A";
-            } else { statRank.innerHTML = "N/A"; }
-          } catch { statRank.innerHTML = "N/A"; }
+              
+              if (myIndex !== -1) {
+                const rank = myIndex + 1;
+                let displayRank = `#${rank}`;
+                if (rank === 1) displayRank = "🥇 #1";
+                else if (rank === 2) displayRank = "🥈 #2";
+                else if (rank === 3) displayRank = "🥉 #3";
+                
+                statRank.innerHTML = `<span style="font-size: 1rem; color: var(--scrub);">${displayRank}</span>`;
+              } else {
+                statRank.innerHTML = `<span style="font-size: 0.9rem; color: var(--ink-soft);">-</span>`;
+              }
+            } else { statRank.innerHTML = `<span style="font-size: 0.9rem; color: var(--ink-soft);">-</span>`; }
+          } catch { statRank.innerHTML = `<span style="font-size: 0.9rem; color: var(--ink-soft);">-</span>`; }
         }
 
         recentList.innerHTML = data.slice(0, 3).map(r => {
