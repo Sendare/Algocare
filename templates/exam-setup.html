@@ -7,17 +7,24 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/style.css">
 <style>
-  .setup-container { max-width: 600px; margin: 40px auto; background: var(--card); padding: 32px; border-radius: 12px; border: 1px solid var(--grey-line); box-shadow: var(--shadow); }
+  .setup-container { max-width: 600px; margin: 40px auto; background: var(--card); padding: 32px; border-radius: 12px; border: 1px solid var(--grey-line); box-shadow: var(--shadow-md); }
   .setup-header { text-align: center; margin-bottom: 32px; }
   .setup-header h1 { font-size: 1.8rem; margin-bottom: 8px; color: var(--scrub); }
-  .setup-header p { color: var(--ink-soft); margin: 0; }
-  .exam-list { display: flex; flex-direction: column; gap: 12px; }
-  .exam-card { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; background: var(--paper); border: 1px solid var(--grey-line); border-radius: var(--radius); transition: all 0.2s; }
-  .exam-card:hover { border-color: var(--scrub); background: var(--card); transform: translateY(-1px); box-shadow: 0 2px 8px rgba(47,111,98,0.05); }
-  .exam-title { font-weight: 600; color: var(--ink); font-size: 1.05rem; }
-  .exam-meta { font-family: var(--mono); font-size: 0.75rem; color: var(--grey); margin-top: 4px; }
-  .btn-attempt { background: var(--scrub); color: #fff; padding: 8px 16px; border-radius: 6px; font-weight: 700; font-size: 0.85rem; text-decoration: none; }
-  .btn-attempt:hover { opacity: 0.9; }
+  .setup-header p { color: var(--ink-soft); margin: 0; font-size: 0.95rem; }
+  
+  .exam-list { display: flex; flex-direction: column; gap: 16px; }
+  
+  .exam-card { display: flex; align-items: center; justify-content: space-between; padding: 20px; background: var(--paper); border: 1px solid var(--grey-line); border-radius: 12px; transition: all 0.2s; }
+  .exam-card:hover { border-color: var(--scrub); background: var(--card); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+  
+  .exam-info { display: flex; align-items: center; gap: 16px; }
+  .exam-icon-box { width: 48px; height: 48px; background: var(--card); border: 1px solid var(--grey-line); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--scrub); }
+  
+  .exam-title { font-weight: 700; color: var(--ink); font-size: 1.1rem; margin-bottom: 4px; }
+  .exam-meta { font-family: var(--mono); font-size: 0.8rem; color: var(--ink-soft); display: flex; gap: 12px; }
+  
+  .btn-attempt { background: var(--scrub); color: #fff; padding: 10px 20px; border-radius: 8px; font-weight: 700; font-size: 0.9rem; text-decoration: none; display: flex; align-items: center; gap: 6px; box-shadow: var(--shadow-sm); }
+  .btn-attempt:hover { opacity: 0.9; transform: translateX(2px); text-decoration: none; }
 </style>
 </head>
 <body>
@@ -33,9 +40,9 @@
   </div>
 
   <div class="exam-list" id="examList">
-    <div class="skeleton skeleton-card" style="height: 70px;"></div>
-    <div class="skeleton skeleton-card" style="height: 70px;"></div>
-    <div class="skeleton skeleton-card" style="height: 70px;"></div>
+    <div class="skeleton skeleton-card" style="height: 90px; border-radius: 12px;"></div>
+    <div class="skeleton skeleton-card" style="height: 90px; border-radius: 12px;"></div>
+    <div class="skeleton skeleton-card" style="height: 90px; border-radius: 12px;"></div>
   </div>
 </div>
 
@@ -49,7 +56,6 @@
 
   async function loadExams() {
     try {
-      // 1. Fetch Config
       let qCount = 250;
       let spq = 30;
       try {
@@ -64,11 +70,10 @@
       const totalMins = Math.round((qCount * spq) / 60);
       subtitleEl.textContent = `${qCount} questions · Strict timing (${totalMins} mins) · No explanations.`;
 
-      // 2. Fetch Exam Index
       const res = await fetch(`../data/real_feel_tests/index.json?v=` + new Date().getTime());
       
       if (!res.ok) {
-        examListEl.innerHTML = `<div class="empty-state" style="padding: 32px; background: var(--paper); border-radius: 8px; text-align:center;">
+        examListEl.innerHTML = `<div class="empty-state" style="padding: 32px; background: var(--paper); border-radius: 12px; text-align:center; border: 1px solid var(--grey-line);">
           <p style="font-size: 1.1rem; margin-bottom: 8px; font-weight:600; color:var(--ink);">No exams available right now.</p>
           <p style="font-size: 0.9rem; color:var(--ink-soft);">We are currently generating new exams. Please check back later!</p>
         </div>`;
@@ -85,11 +90,19 @@
 
       examListEl.innerHTML = tests.map(n => `
         <div class="exam-card">
-          <div>
-            <div class="exam-title">Real-Feel Exam ${n}</div>
-            <div class="exam-meta">${qCount} Questions · ${totalMins} mins</div>
+          <div class="exam-info">
+            <div class="exam-icon-box">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+            <div>
+              <div class="exam-title">Real-Feel Exam ${n}</div>
+              <div class="exam-meta">
+                <span>${qCount} Qs</span>
+                <span>${totalMins} Mins</span>
+              </div>
+            </div>
           </div>
-          <a href="exam.html?mode=real_feel&test=${n}&prog=${prog}" class="btn-attempt">Attempt →</a>
+          <a href="exam.html?mode=real_feel&test=${n}&prog=${prog}" class="btn-attempt">Start →</a>
         </div>
       `).join("");
       

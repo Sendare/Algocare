@@ -7,18 +7,25 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/style.css">
 <style>
-  .setup-container { max-width: 600px; margin: 40px auto; background: var(--card); padding: 32px; border-radius: 12px; border: 1px solid var(--grey-line); box-shadow: var(--shadow); }
+  .setup-container { max-width: 600px; margin: 40px auto; background: var(--card); padding: 32px; border-radius: 12px; border: 1px solid var(--grey-line); box-shadow: var(--shadow-md); }
   .setup-header { text-align: center; margin-bottom: 32px; }
-  .setup-header h1 { font-size: 1.8rem; margin-bottom: 8px; }
+  .setup-header h1 { font-size: 1.8rem; margin-bottom: 8px; color: var(--scrub); }
   .setup-header p { color: var(--ink-soft); margin: 0; }
-  .course-list { max-height: 250px; overflow-y: auto; border: 1px solid var(--grey-line); border-radius: var(--radius); padding: 12px; background: var(--paper); margin-bottom: 20px; }
-  .course-item { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 6px; cursor: pointer; transition: background 0.2s; }
-  .course-item:hover { background: var(--card); }
+  
+  /* Step Indicators */
+  .step-label { font-family: var(--mono); font-size: 0.8rem; font-weight: 700; color: var(--scrub); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .step-num { background: var(--scrub-soft); width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+  .course-list { max-height: 250px; overflow-y: auto; border: 1px solid var(--grey-line); border-radius: 8px; padding: 8px; background: var(--paper); margin-bottom: 24px; }
+  .course-item { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 6px; cursor: pointer; transition: background 0.2s; background: var(--card); border: 1px solid transparent; margin-bottom: 6px;}
+  .course-item:hover { border-color: var(--scrub); }
   .course-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--scrub); cursor: pointer; }
   .course-item label { cursor: pointer; font-weight: 500; color: var(--ink); font-size: 0.95rem; flex: 1; }
+  
   .row { display: flex; gap: 16px; }
   .row .form-group { flex: 1; }
-  .btn-start { width: 100%; padding: 16px; font-size: 1.1rem; margin-top: 12px; }
+  
+  .btn-start { width: 100%; padding: 16px; font-size: 1.1rem; margin-top: 24px; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -30,26 +37,25 @@
 <div class="setup-container">
   <div class="setup-header">
     <h1>Practice Mode</h1>
-    <p>Customize your test below.</p>
+    <p>Configure your custom study session.</p>
   </div>
 
   <form id="practiceForm">
-    <div class="form-group">
-      <label>Select Courses</label>
-      <div class="course-list" id="courseList">
-        <div class="skeleton skeleton-text" style="width: 80%; margin: 10px;"></div>
-        <div class="skeleton skeleton-text" style="width: 60%; margin: 10px;"></div>
-        <div class="skeleton skeleton-text" style="width: 75%; margin: 10px;"></div>
-      </div>
+    <div class="step-label"><div class="step-num">1</div> Select Courses</div>
+    <div class="course-list" id="courseList">
+      <div class="skeleton skeleton-text" style="width: 80%; margin: 10px;"></div>
+      <div class="skeleton skeleton-text" style="width: 60%; margin: 10px;"></div>
+      <div class="skeleton skeleton-text" style="width: 75%; margin: 10px;"></div>
     </div>
 
+    <div class="step-label"><div class="step-num">2</div> Configure Your Test</div>
     <div class="row">
       <div class="form-group">
         <label>Number of Questions</label>
         <input type="number" id="questionCount" class="form-control" value="20" min="1" required>
       </div>
       <div class="form-group">
-        <label>Seconds per Question</label>
+        <label>Time Per Question</label>
         <select id="spq" class="form-control">
           <option value="15">15 seconds</option>
           <option value="30" selected>30 seconds</option>
@@ -66,25 +72,20 @@
 <script src="../assets/auth.js"></script>
 <script src="../assets/analytics.js"></script>
 <script>
-  // Determine program from URL path (e.g., /nursing/cbt/...)
   const pathSegments = window.location.pathname.split('/').filter(p => p);
   const prog = pathSegments[0] || "nursing";
-  
   const params = new URLSearchParams(window.location.search);
   const topicId = params.get("topic");
   const courseListEl = document.getElementById("courseList");
 
   async function loadCourses() {
     try {
-      // Fetching ../site_index.json correctly resolves to /{prog}/site_index.json
       const res = await fetch(`../site_index.json?v=` + new Date().getTime());
       const data = await res.json();
       
       const courseMap = {};
       data.forEach(item => {
-        if (!courseMap[item.course_slug]) {
-          courseMap[item.course_slug] = item.course;
-        }
+        if (!courseMap[item.course_slug]) courseMap[item.course_slug] = item.course;
       });
 
       if (Object.keys(courseMap).length === 0) {
@@ -121,11 +122,8 @@
     const spq = document.getElementById("spq").value;
 
     let url = `exam.html?mode=practice&courses=${selectedCourses}&count=${count}&spq=${spq}&prog=${prog}`;
+    if (topicId) url += `&topic=${topicId}`;
     
-    if (topicId) {
-      url += `&topic=${topicId}`;
-    }
-
     window.location.href = url;
   });
 
