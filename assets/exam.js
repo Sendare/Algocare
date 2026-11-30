@@ -23,13 +23,13 @@ let currentIndexes = {};
 let activeSubject = "";
 let answers = {};
 let flags = [];
-let endTime = null, initialDuration = 0, timerInterval = null, attemptId = null;
+let endTime = null, totalDuration = 0, timerInterval = null, attemptId = null;
 let isCatchingSkips = false;
 let isFinished = false;
 
 // Fix 21: Use localStorage instead of sessionStorage
 function saveState() {
-  const state = { subjects, questions, currentIndexes, activeSubject, answers, flags, endTime, attemptId, isCatchingSkips, isFinished, search: window.location.search };
+  const state = { mode, subjects, questions, currentIndexes, activeSubject, answers, flags, endTime, totalDuration, attemptId, isCatchingSkips, isFinished, search: window.location.search };
   localStorage.setItem("algocare_exam_state", JSON.stringify(state));
 }
 
@@ -44,7 +44,8 @@ function loadState() {
       localStorage.removeItem("algocare_exam_state");
       return null;
     }
-    // Check if it belongs to this specific URL
+    // Strict check: Must match current mode and URL
+    if (state.mode !== params.get("mode")) return null;
     if (state.search !== window.location.search) return null;
     return state;
   } catch { return null; }
@@ -58,6 +59,20 @@ function shuffle(arr) { let a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Ma
 
 // --- Initialization ---
 async function init() {
+  // If the URL doesn't match the saved state, immediately clear the saved state
+  // to prevent it from loading in the wrong context.
+  const currentSearch = window.location.search;
+  const currentMode = params.get("mode") || "practice";
+  const savedExam = localStorage.getItem("algocare_exam_state");
+  if (savedExam) {
+    try {
+      const parsed = JSON.parse(savedExam);
+      if (parsed.mode !== currentMode || parsed.search !== currentSearch) {
+        localStorage.removeItem("algocare_exam_state");
+      }
+    } catch { localStorage.removeItem("algocare_exam_state"); }
+  }
+
   const resultsStr = localStorage.getItem("algocare_results_state");
   if (resultsStr) {
     const r = JSON.parse(resultsStr);
@@ -168,18 +183,19 @@ function updateTimerDisplay() {
   const timerEl = document.getElementById("examTimer");
   timerEl.textContent = h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
   
-  // Add warning/danger classes dynamically
   timerEl.classList.remove("warning", "danger");
   
-  // Warning at 20% of total time (minimum 60s)
-  // Danger at 5% of total time (minimum 10s)
-  const warningThreshold = Math.max(60, initialDuration * 0.2);
-  const dangerThreshold = Math.max(10, initialDuration * 0.05);
-  
-  if (rem <= dangerThreshold) {
-    timerEl.classList.add("danger");
-  } else if (rem <= warningThreshold) {
-    timerEl.classList.add("warning");
+  if (totalDuration > 0) {
+    const elapsed = totalDuration - rem;
+    const pct = elapsed / totalDuration;
+    
+    // Yellow starts at 90% elapsed (10% time remaining)
+    // Red starts at 95% elapsed (5% time remaining)
+    if (pct >= 0.95) {
+      timerEl.classList.add("danger");
+    } else if (pct >= 0.90) {
+      timerEl.classList.add("warning");
+    }
   }
 }
 
