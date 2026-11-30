@@ -7,57 +7,73 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css">
 <style>
-  .lb-header { text-align: center; margin-bottom: 24px; }
-  .lb-header h1 { font-size: 2rem; margin-bottom: 8px; }
-  .lb-controls { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-bottom: 32px; }
-  .toggle-group { display: flex; background: var(--card); border: 1px solid var(--grey-line); border-radius: var(--radius); overflow: hidden; }
-  .toggle-btn { padding: 10px 20px; background: none; border: none; font-weight: 600; color: var(--ink-soft); cursor: pointer; transition: background 0.2s; }
-  .toggle-btn.active { background: var(--scrub); color: #fff; }
+  .lb-header { text-align: center; margin-bottom: 32px; }
+  .lb-header h1 { font-size: 2rem; margin-bottom: 8px; color: var(--ink); }
+  .lb-header p { color: var(--ink-soft); font-size: 1rem; }
   
-  .lb-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
-  .lb-table th, .lb-table td { padding: 16px; text-align: left; border-bottom: 1px solid var(--grey-line); }
-  .lb-table th { background: var(--paper); font-family: var(--mono); font-size: 0.8rem; text-transform: uppercase; color: var(--ink-soft); font-weight: 600; }
-  .lb-table tr:last-child td { border-bottom: none; }
-  .lb-rank { font-weight: 700; font-family: var(--mono); color: var(--scrub); }
-  .lb-name { font-weight: 600; }
-  .lb-score { font-family: var(--mono); font-weight: 700; text-align: right; }
+  .lb-controls { display: flex; justify-content: center; margin-bottom: 32px; }
+  .segmented-control { display: flex; background: var(--grey-line); padding: 4px; border-radius: 10px; width: 100%; max-width: 400px; }
+  .toggle-btn { flex: 1; padding: 10px; background: none; border: none; border-radius: 8px; font-weight: 600; font-size: 0.9rem; color: var(--ink-soft); cursor: pointer; transition: all 0.2s; text-align: center; }
+  .toggle-btn.active { color: var(--ink); background: var(--card); box-shadow: var(--shadow-sm); }
+
+  .lb-table { width: 100%; border-collapse: separate; border-spacing: 0 8px; }
+  .lb-table th { text-align: left; font-family: var(--mono); font-size: 0.75rem; text-transform: uppercase; color: var(--grey); padding: 0 16px 8px; font-weight: 600; }
+  .lb-table td { background: var(--card); padding: 16px; border-top: 1px solid var(--grey-line); border-bottom: 1px solid var(--grey-line); vertical-align: middle; }
+  .lb-table tr td:first-child { border-left: 1px solid var(--grey-line); border-top-left-radius: 12px; border-bottom-left-radius: 12px; width: 80px; text-align: center;}
+  .lb-table tr td:last-child { border-right: 1px solid var(--grey-line); border-top-right-radius: 12px; border-bottom-right-radius: 12px; text-align: right; }
   
-  .loading { text-align: center; padding: 40px; color: var(--grey); }
+  .lb-table tr:hover td { background: var(--paper); }
+  
+  /* Highlight Current User */
+  .lb-table tr.is-me td { border-color: var(--scrub); background: var(--scrub-soft); }
+  .lb-table tr.is-me td:first-child { border-left: 3px solid var(--scrub); }
+
+  /* Top 3 Styling */
+  .lb-table tr.rank-1 td { border-color: #FFD700; background: #FFFDF5; box-shadow: 0 4px 12px rgba(255, 215, 0, 0.1); }
+  .lb-table tr.rank-2 td { border-color: #C0C0C0; background: #FAFAFA; }
+  .lb-table tr.rank-3 td { border-color: #CD7F32; background: #FFF9F5; }
+
+  .rank-badge { font-size: 1.5rem; font-family: var(--mono); font-weight: 700; color: var(--ink-soft); }
+  .rank-1 .rank-badge { font-size: 1.8rem; }
+  
+  .lb-name { font-weight: 600; color: var(--ink); font-size: 1rem; }
+  .lb-score { font-family: var(--mono); font-weight: 700; font-size: 1.1rem; color: var(--scrub); }
+  
+  @media (max-width: 500px) {
+    .lb-table th:nth-child(2), .lb-table td:nth-child(2) { display: none; } /* Hide student column label */
+    .lb-table { display: block; overflow-x: auto; white-space: nowrap; }
+  }
 </style>
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#F7F8F7">
 </head>
 <body>
 <div class="topbar">
-  <a href="/index.html" class="brand" style="text-decoration:none;"><span class="pulse-dot"></span>Algocare</a>
+  <a href="/dashboard.html" class="brand" style="text-decoration:none;"><span class="pulse-dot"></span>Algocare</a>
   <div id="authSlot"></div>
 </div>
 
 <div class="container">
   <div class="lb-header">
     <h1>🏆 Leaderboard</h1>
-    <p style="color: var(--ink-soft);">Top scores across the platform.</p>
+    <p>Top scores across the platform.</p>
   </div>
 
   <div class="lb-controls">
-    <div class="toggle-group" id="modeToggle">
+    <div class="segmented-control" id="modeToggle">
       <button class="toggle-btn active" data-mode="real_feel">Real-Feel Exam</button>
       <button class="toggle-btn" data-mode="practice">Practice Mode</button>
     </div>
   </div>
 
-  
-<div id="leaderboardContainer">
-  <table class="lb-table">
-    <thead><tr><th>Rank</th><th>Student</th><th style="text-align:right;">Score</th></tr></thead>
-    <tbody>
-      <tr><td><div class="skeleton skeleton-text" style="width: 20px;"></div></td><td><div class="skeleton skeleton-text" style="width: 120px;"></div></td><td><div class="skeleton skeleton-text" style="width: 40px; float:right;"></div></td></tr>
-      <tr><td><div class="skeleton skeleton-text" style="width: 20px;"></div></td><td><div class="skeleton skeleton-text" style="width: 100px;"></div></td><td><div class="skeleton skeleton-text" style="width: 40px; float:right;"></div></td></tr>
-      <tr><td><div class="skeleton skeleton-text" style="width: 20px;"></div></td><td><div class="skeleton skeleton-text" style="width: 140px;"></div></td><td><div class="skeleton skeleton-text" style="width: 40px; float:right;"></div></td></tr>
-    </tbody>
-  </table>
-</div>
-
+  <div id="leaderboardContainer">
+    <table class="lb-table">
+      <thead><tr><th>Rank</th><th>Student</th><th style="text-align:right;">Score</th></tr></thead>
+      <tbody>
+        <tr><td><div class="skeleton skeleton-text" style="width: 30px; margin:0 auto;"></div></td><td><div class="skeleton skeleton-text" style="width: 120px;"></div></td><td><div class="skeleton skeleton-text" style="width: 50px; float:right;"></div></td></tr>
+        <tr><td><div class="skeleton skeleton-text" style="width: 30px; margin:0 auto;"></div></td><td><div class="skeleton skeleton-text" style="width: 100px;"></div></td><td><div class="skeleton skeleton-text" style="width: 50px; float:right;"></div></td></tr>
+        <tr><td><div class="skeleton skeleton-text" style="width: 30px; margin:0 auto;"></div></td><td><div class="skeleton skeleton-text" style="width: 140px;"></div></td><td><div class="skeleton skeleton-text" style="width: 50px; float:right;"></div></td></tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 
 <script src="/assets/auth.js"></script>

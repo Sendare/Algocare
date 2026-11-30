@@ -23,7 +23,7 @@ let currentIndexes = {};
 let activeSubject = "";
 let answers = {};
 let flags = [];
-let endTime = null, timerInterval = null, attemptId = null;
+let endTime = null, initialDuration = 0, timerInterval = null, attemptId = null;
 let isCatchingSkips = false;
 let isFinished = false;
 
@@ -88,7 +88,8 @@ async function init() {
         questions["Topic Practice"] = shuffle(pool).slice(0, 20);
         currentIndexes["Topic Practice"] = 0;
         activeSubject = "Topic Practice";
-        endTime = Date.now() + questions["Topic Practice"].length * secondsPerQuestion * 1000;
+        initialDuration = questions["Topic Practice"].length * secondsPerQuestion;
+        endTime = Date.now() + initialDuration * 1000;
       } else if (coursesParam) {
         const slugs = coursesParam.split(',');
         const courseNames = {};
@@ -127,7 +128,8 @@ async function init() {
         }
 
         activeSubject = subjects[0];
-        endTime = Date.now() + distributed * secondsPerQuestion * 1000;
+        initialDuration = distributed * secondsPerQuestion;
+        endTime = Date.now() + initialDuration * 1000;
       }
     } else if (mode === "real_feel") {
       const res = await fetch(`../data/real_feel_tests/test_${testNum}.json`);
@@ -136,7 +138,8 @@ async function init() {
       questions["Real-Feel Exam"] = shuffle(pool);
       currentIndexes["Real-Feel Exam"] = 0;
       activeSubject = "Real-Feel Exam";
-      endTime = Date.now() + questions["Real-Feel Exam"].length * 30 * 1000;
+      initialDuration = questions["Real-Feel Exam"].length * 30;
+      endTime = Date.now() + initialDuration * 1000;
     }
   } catch (e) {
     document.getElementById("examRoot").innerHTML = `<div class="empty-state" style="text-align:center; padding:40px;">Error loading exam. <a href="index.html">Go back</a></div>`;
@@ -165,10 +168,19 @@ function updateTimerDisplay() {
   const timerEl = document.getElementById("examTimer");
   timerEl.textContent = h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
   
-  // Add warning/danger classes
+  // Add warning/danger classes dynamically
   timerEl.classList.remove("warning", "danger");
-  if (rem <= 60) timerEl.classList.add("danger");
-  else if (rem <= 300) timerEl.classList.add("warning");
+  
+  // Warning at 20% of total time (minimum 60s)
+  // Danger at 5% of total time (minimum 10s)
+  const warningThreshold = Math.max(60, initialDuration * 0.2);
+  const dangerThreshold = Math.max(10, initialDuration * 0.05);
+  
+  if (rem <= dangerThreshold) {
+    timerEl.classList.add("danger");
+  } else if (rem <= warningThreshold) {
+    timerEl.classList.add("warning");
+  }
 }
 
 // --- Helpers ---

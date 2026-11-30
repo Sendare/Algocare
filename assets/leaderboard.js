@@ -29,13 +29,23 @@ document.addEventListener("DOMContentLoaded", () => {
       
       data.forEach((row, index) => {
         const isMe = row.user_id === session.user.id;
-        const rowStyle = isMe ? 'background: var(--scrub-soft);' : '';
-        const rankDisplay = index === 0 ? '🥇 1' : index === 1 ? '🥈 2' : index === 2 ? '🥉 3' : index + 1;
+        const rank = index + 1;
+        
+        let rowClass = "";
+        if (isMe) rowClass += " is-me";
+        if (rank === 1) rowClass += " rank-1";
+        else if (rank === 2) rowClass += " rank-2";
+        else if (rank === 3) rowClass += " rank-3";
 
-        html += `<tr style="${rowStyle}">
-            <td class="lb-rank">${rankDisplay}</td>
+        let rankDisplay = rank;
+        if (rank === 1) rankDisplay = "🥇";
+        else if (rank === 2) rankDisplay = "🥈";
+        else if (rank === 3) rankDisplay = "🥉";
+
+        html += `<tr class="${rowClass}">
+            <td><div class="rank-badge">${rankDisplay}</div></td>
             <td class="lb-name">${esc(row.user_name)} ${isMe ? '(You)' : ''}</td>
-            <td class="lb-score" style="font-size: 1.1rem;">${row.total_correct} 🏅</td>
+            <td><div class="lb-score">${row.total_correct} 🏅</div></td>
           </tr>`;
       });
       html += `</tbody></table>`;
