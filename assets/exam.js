@@ -38,7 +38,7 @@ function loadState() {
     const state = JSON.parse(s);
     if (state.isFinished) return null;
     
-    // Strict match: mode and URL must match exactly
+    // Strict match: Must be the exact same mode and URL
     if (state.mode !== mode) return null;
     if (state.search !== window.location.search) return null;
     
@@ -58,7 +58,7 @@ function clearState() {
 function shuffle(arr) { let a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
 
 async function init() {
-  // Clear any mismatched old state before doing anything
+  // Forcefully clear old states that don't match the current URL
   const savedExam = localStorage.getItem("algocare_exam_state");
   if (savedExam) {
     try {
@@ -85,7 +85,15 @@ async function init() {
   if (saved) {
     subjects = saved.subjects; questions = saved.questions; currentIndexes = saved.currentIndexes;
     activeSubject = saved.activeSubject; answers = saved.answers; flags = saved.flags;
-    endTime = saved.endTime; totalDuration = saved.totalDuration || 0; attemptId = saved.attemptId; isCatchingSkips = saved.isCatchingSkips;
+    endTime = saved.endTime; attemptId = saved.attemptId; isCatchingSkips = saved.isCatchingSkips;
+    
+    // FALLBACK: If totalDuration is missing from old state, calculate it dynamically
+    if (saved.totalDuration && saved.totalDuration > 0) {
+      totalDuration = saved.totalDuration;
+    } else {
+      totalDuration = subjects.reduce((acc, sub) => acc + questions[sub].length, 0) * (mode === 'real_feel' ? 30 : secondsPerQuestion);
+    }
+    
     startTimer(); render(); return;
   }
 
@@ -119,7 +127,6 @@ async function init() {
 
         let totalAllowed = requestedCount ? Math.min(requestedCount, totalLoaded) : totalLoaded;
         let distributed = 0;
-        
         subjects.forEach(sub => questions[sub] = []);
 
         while (distributed < totalAllowed) {
@@ -182,6 +189,7 @@ function updateTimerDisplay() {
     const elapsed = totalDuration - rem;
     const pct = elapsed / totalDuration;
     
+    // Yellow at 90% elapsed, Red at 95% elapsed
     if (pct >= 0.95) {
       timerEl.classList.add("danger");
     } else if (pct >= 0.90) {
@@ -444,7 +452,6 @@ function setupFeedbackWidget() {
   };
 }
 
-// Calculator Logic
 function toggleCalculator() { document.getElementById('calcModal').classList.toggle('open'); }
 let calcExpr = '';
 function safeMathEval(str) {

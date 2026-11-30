@@ -7,13 +7,13 @@ function checkUnfinishedExam(targetMode, prog) {
   try {
     const state = JSON.parse(savedExamStr);
     
-    // 1. Clear if expired or finished
+    // Clear if expired or finished
     if (state.isFinished || (state.endTime && Date.now() >= state.endTime)) {
       localStorage.removeItem("algocare_exam_state");
       return false;
     }
 
-    // 2. Prompt if it's the same mode
+    // If the saved mode matches the button clicked, prompt the user
     if (state.mode === targetMode) {
       const resume = confirm("You have an unfinished exam.\n\nClick OK to resume where you left off, or Cancel to start a new one.");
       if (resume) {
@@ -77,7 +77,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const linkRealfeel = document.getElementById("link-realfeel");
     const linkLeaderboard = document.getElementById("link-leaderboard");
 
-    // INTERCEPT CLICKS
+    // Intercept clicks for Practice
     if (linkPractice) {
       linkPractice.addEventListener("click", (e) => {
         e.preventDefault();
@@ -87,6 +87,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
     }
     
+    // Intercept clicks for Real-Feel
     if (linkRealfeel) {
       linkRealfeel.addEventListener("click", (e) => {
         e.preventDefault();
