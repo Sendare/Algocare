@@ -162,7 +162,13 @@ function startTimer() {
 function updateTimerDisplay() {
   const rem = Math.max(0, Math.round((endTime - Date.now()) / 1000));
   const h = Math.floor(rem / 3600), m = Math.floor((rem % 3600) / 60).toString().padStart(2, "0"), s = (rem % 60).toString().padStart(2, "0");
-  document.getElementById("examTimer").textContent = h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
+  const timerEl = document.getElementById("examTimer");
+  timerEl.textContent = h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
+  
+  // Add warning/danger classes
+  timerEl.classList.remove("warning", "danger");
+  if (rem <= 60) timerEl.classList.add("danger");
+  else if (rem <= 300) timerEl.classList.add("warning");
 }
 
 // --- Helpers ---
@@ -383,8 +389,8 @@ function finishExam(timedOut, fromRestore = false) {
     <div class="subject-grid">${subjectResults.map(r => `
       <div class="subject-card">
         <div class="subject-name">${esc(r.sub.replace(/-/g, ' '))}</div>
-        <div class="subject-score-row">
-          <span class="subject-score-bold" style="font-size: 1.1rem;">${r.correct} <span style="font-size: 0.8rem; color: var(--ink-soft);">/ ${r.total}</span></span>
+        <div class="subject-score-row" style="margin-top: 8px;">
+          <span class="subject-score-bold" style="font-size: 1.2rem;">${r.correct} <span style="font-size: 0.8rem; color: var(--ink-soft);">/ ${r.total}</span></span>
         </div>
       </div>
     `).join("")}</div>
