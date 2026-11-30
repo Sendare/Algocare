@@ -1,3 +1,36 @@
+
+function checkUnfinishedExam(targetMode, prog) {
+  const savedExamStr = localStorage.getItem("algocare_exam_state");
+  if (!savedExamStr) return false;
+
+  try {
+    const state = JSON.parse(savedExamStr);
+    
+    // 1. If timer is up or exam is finished, clear it silently
+    if (state.isFinished || (state.endTime && Date.now() >= state.endTime)) {
+      localStorage.removeItem("algocare_exam_state");
+      return false;
+    }
+
+    // 2. If the saved mode matches the button clicked, prompt the user
+    if (state.mode === targetMode) {
+      const resume = confirm("You have an unfinished exam.\n\nClick OK to resume where you left off, or Cancel to start a new one.");
+      if (resume) {
+        // Redirect to the exact saved URL
+        window.location.href = `/${prog}/cbt/exam.html${state.search}`;
+        return true; // Intercept navigation
+      } else {
+        // Start new: clear the old state
+        localStorage.removeItem("algocare_exam_state");
+        return false;
+      }
+    }
+  } catch (e) {
+    localStorage.removeItem("algocare_exam_state");
+  }
+  return false;
+}
+
 const API_URL = "https://algocare-api.abdul01abdul03.workers.dev";
 
 document.addEventListener("DOMContentLoaded", async () => {
