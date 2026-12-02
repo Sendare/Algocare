@@ -1,8 +1,31 @@
 const API_URL = "https://algocare-api.abdul01abdul03.workers.dev";
 
-function checkUnfinishedExam(targetMode, prog) {
+// 1. Attach Event Listeners IMMEDIATELY (fixes fast-click bug)
+document.addEventListener("DOMContentLoaded", () => {
+  const linkPractice = document.getElementById("link-practice");
+  const linkRealfeel = document.getElementById("link-realfeel");
+
+  if (linkPractice) {
+    linkPractice.addEventListener("click", (e) => {
+      e.preventDefault();
+      const prog = localStorage.getItem("algocare_dashboard_prog") || "nursing";
+      checkUnfinishedExam("practice", prog, `/${prog}/cbt/practice-setup.html`);
+    });
+  }
+
+  if (linkRealfeel) {
+    linkRealfeel.addEventListener("click", (e) => {
+      e.preventDefault();
+      const prog = localStorage.getItem("algocare_dashboard_prog") || "nursing";
+      checkUnfinishedExam("real_feel", prog, `/${prog}/cbt/exam-setup.html`);
+    });
+  }
+});
+
+// 2. Custom Modal Interceptor (fixes WebView blocking confirm)
+function checkUnfinishedExam(targetMode, prog, targetUrl) {
   const savedExamStr = localStorage.getItem("algocare_exam_state");
-  if (!savedExamStr) return false;
+  if (!savedExamStr) { window.location.href = targetUrl; return; }
 
   try {
     const state = JSON.parse(savedExamStr);
@@ -10,26 +33,46 @@ function checkUnfinishedExam(targetMode, prog) {
     // Clear if expired or finished
     if (state.isFinished || (state.endTime && Date.now() >= state.endTime)) {
       localStorage.removeItem("algocare_exam_state");
-      return false;
+      window.location.href = targetUrl; 
+      return;
     }
 
-    // If the saved mode matches the button clicked, prompt the user
+    // If the saved mode matches the button clicked, show custom modal
     if (state.mode === targetMode) {
-      const resume = confirm("You have an unfinished exam.\n\nClick OK to resume where you left off, or Cancel to start a new one.");
-      if (resume) {
+      const overlay = document.createElement("div");
+      overlay.className = "modal-overlay";
+      overlay.innerHTML = `
+        <div class="modal-content">
+          <h2>Unfinished Exam</h2>
+          <p>You have an unfinished ${targetMode === 'practice' ? 'Practice' : 'Real-Feel'} exam. Do you want to resume or start a new one?</p>
+          <div class="modal-actions" style="flex-direction: column;">
+            <button class="btn" id="resumeBtn" style="width:100%;">Resume Exam</button>
+            <button class="btn btn-secondary" id="newBtn" style="width:100%;">Start New Exam</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+
+      document.getElementById("resumeBtn").onclick = () => {
         window.location.href = `/${prog}/cbt/exam.html${state.search}`;
-        return true;
-      } else {
+      };
+      
+      document.getElementById("newBtn").onclick = () => {
         localStorage.removeItem("algocare_exam_state");
-        return false;
-      }
+        localStorage.removeItem("algocare_results_state"); // Clear stale results too
+        window.location.href = targetUrl;
+      };
+    } else {
+      // If mode doesn't match, just go to the target URL
+      window.location.href = targetUrl;
     }
   } catch (e) {
     localStorage.removeItem("algocare_exam_state");
+    window.location.href = targetUrl;
   }
-  return false;
 }
 
+// 3. Load Dashboard Data Safely
 document.addEventListener("DOMContentLoaded", async () => {
   try {
     const session = getSession();
@@ -73,29 +116,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const tabs = document.querySelectorAll(".prog-tab");
     const linkArticles = document.getElementById("link-articles");
-    const linkPractice = document.getElementById("link-practice");
-    const linkRealfeel = document.getElementById("link-realfeel");
     const linkLeaderboard = document.getElementById("link-leaderboard");
-
-    // Intercept clicks for Practice
-    if (linkPractice) {
-      linkPractice.addEventListener("click", (e) => {
-        e.preventDefault();
-        const prog = localStorage.getItem("algocare_dashboard_prog") || "nursing";
-        if (checkUnfinishedExam("practice", prog)) return;
-        window.location.href = `/${prog}/cbt/practice-setup.html`;
-      });
-    }
-    
-    // Intercept clicks for Real-Feel
-    if (linkRealfeel) {
-      linkRealfeel.addEventListener("click", (e) => {
-        e.preventDefault();
-        const prog = localStorage.getItem("algocare_dashboard_prog") || "nursing";
-        if (checkUnfinishedExam("real_feel", prog)) return;
-        window.location.href = `/${prog}/cbt/exam-setup.html`;
-      });
-    }
 
     async function updateStats(prog) {
       const statQs = document.getElementById("stat-qs");

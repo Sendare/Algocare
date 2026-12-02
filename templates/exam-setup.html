@@ -102,7 +102,7 @@
               </div>
             </div>
           </div>
-          <a href="exam.html?mode=real_feel&test=${n}&prog=${prog}" class="btn-attempt">Start →</a>
+          <a href="exam.html?mode=real_feel&test=${n}&prog=${prog}" class="btn-attempt" onclick="localStorage.removeItem('algocare_exam_state');localStorage.removeItem('algocare_results_state');">Start →</a>
         </div>
       `).join("");
       

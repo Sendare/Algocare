@@ -1,4 +1,6 @@
 // DEVELOPMENT SERVICE WORKER - NO CACHE
+const CACHE_NAME = 'algocare-v2'; // Bump version to force clear
+
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (e) => {
@@ -10,6 +12,5 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  // Always fetch from the network, never store in cache
   e.respondWith(fetch(e.request, { cache: "no-store" }));
 });

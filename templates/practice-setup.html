@@ -121,6 +121,8 @@
     const count = document.getElementById("questionCount").value;
     const spq = document.getElementById("spq").value;
 
+    localStorage.removeItem('algocare_exam_state');
+    localStorage.removeItem('algocare_results_state');
     let url = `exam.html?mode=practice&courses=${selectedCourses}&count=${count}&spq=${spq}&prog=${prog}`;
     if (topicId) url += `&topic=${topicId}`;
     
