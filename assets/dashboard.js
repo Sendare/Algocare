@@ -1,204 +1,276 @@
 const API_URL = "https://algocare-api.abdul01abdul03.workers.dev";
 
-// 1. Attach Event Listeners IMMEDIATELY (fixes fast-click bug)
-document.addEventListener("DOMContentLoaded", () => {
-  const linkPractice = document.getElementById("link-practice");
-  const linkRealfeel = document.getElementById("link-realfeel");
+// ---------- helpers ----------
+function dEsc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function dRemove(key) { try { localStorage.removeItem(key); } catch (e) {} }
+function dSlug(s) { return typeof s === "string" && /^[a-zA-Z0-9_-]+$/.test(s); }
 
-  if (linkPractice) {
-    linkPractice.addEventListener("click", (e) => {
-      e.preventDefault();
-      const prog = localStorage.getItem("algocare_dashboard_prog") || "nursing";
-      checkUnfinishedExam("practice", prog, `/${prog}/cbt/practice-setup.html`);
-    });
-  }
+function dToast(msg) {
+  const t = document.createElement("div");
+  t.textContent = msg;
+  t.style.cssText = "position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#16232e;color:#fff;padding:12px 24px;border-radius:8px;font-weight:600;z-index:2000;max-width:90%;text-align:center;";
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
 
-  if (linkRealfeel) {
-    linkRealfeel.addEventListener("click", (e) => {
-      e.preventDefault();
-      const prog = localStorage.getItem("algocare_dashboard_prog") || "nursing";
-      checkUnfinishedExam("real_feel", prog, `/${prog}/cbt/exam-setup.html`);
-    });
+// Non-blocking replacement for confirm() (confirm is blocked in many in-app browsers)
+function dConfirm(title, message, okText, cancelText) {
+  return new Promise((resolve) => {
+    const old = document.getElementById("dashConfirm"); if (old) old.remove();
+    const o = document.createElement("div");
+    o.id = "dashConfirm";
+    o.style.cssText = "position:fixed;inset:0;background:rgba(22,35,46,.6);display:flex;align-items:center;justify-content:center;z-index:3000;";
+    o.innerHTML = `
+      <div style="background:#fff;padding:28px;border-radius:16px;max-width:380px;width:90%;text-align:center;font-family:inherit;">
+        <h2 style="margin:0 0 10px;font-size:1.3rem;color:#16232e;">${dEsc(title)}</h2>
+        <p style="margin:0 0 22px;color:#55626d;font-size:0.95rem;line-height:1.5;">${dEsc(message)}</p>
+        <div style="display:flex;gap:10px;">
+          <button id="dcCancel" style="flex:1;padding:14px;border-radius:8px;border:1px solid #d8dde1;background:#fff;font-weight:700;cursor:pointer;">${dEsc(cancelText)}</button>
+          <button id="dcOk" style="flex:1;padding:14px;border-radius:8px;border:none;background:#1f6f5c;color:#fff;font-weight:700;cursor:pointer;">${dEsc(okText)}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(o);
+    const done = (v) => { o.remove(); resolve(v); };
+    o.querySelector("#dcOk").addEventListener("click", () => done(true));
+    o.querySelector("#dcCancel").addEventListener("click", () => done(false));
+  });
+}
+
+function currentProg() {
+  const saved = localStorage.getItem("algocare_dashboard_prog");
+  return dSlug(saved) && saved !== "public-health" ? saved : "nursing";
+}
+
+// ---------- unfinished exam ----------
+async function checkUnfinishedExam(targetMode, selectedProg) {
+  let state = null;
+  try { state = JSON.parse(localStorage.getItem("algocare_exam_state") || "null"); }
+  catch (e) { dRemove("algocare_exam_state"); return false; }
+  if (!state) return false;
+
+  if (state.isFinished || !state.search || (state.endTime && Date.now() >= state.endTime)) {
+    dRemove("algocare_exam_state");
+    return false;
   }
+  if (state.mode !== targetMode) return false;
+
+  const resumeProg = dSlug(state.prog) ? state.prog : selectedProg;
+  const resume = await dConfirm(
+    "Unfinished exam",
+    "You have an unfinished exam. Resume where you left off, or start a new one?",
+    "Resume", "Start new"
+  );
+  if (resume) {
+    const p = new URLSearchParams(state.search);
+    p.set("resume", "1");
+    window.location.href = `${resumeProg}/cbt/exam.html?${p.toString()}`;
+    return true;
+  }
+  dRemove("algocare_exam_state");
+  return false;
+}
+
+// Click interception is attached immediately (no waiting on the network)
+document.addEventListener("click", async (e) => {
+  const link = e.target && e.target.closest ? e.target.closest("#link-practice, #link-realfeel") : null;
+  if (!link) return;
+  e.preventDefault();
+  const targetMode = link.id === "link-practice" ? "practice" : "real_feel";
+  const page = targetMode === "practice" ? "practice-setup.html" : "exam-setup.html";
+  const prog = currentProg();
+  let resumed = false;
+  try { resumed = await checkUnfinishedExam(targetMode, prog); } catch (err) { console.warn(err); }
+  if (!resumed) window.location.href = `${prog}/cbt/${page}`;
 });
 
-// 2. Custom Modal Interceptor (fixes WebView blocking confirm)
-function checkUnfinishedExam(targetMode, prog, targetUrl) {
-  const savedExamStr = localStorage.getItem("algocare_exam_state");
-  if (!savedExamStr) { window.location.href = targetUrl; return; }
+// ---------- tabs / links / stats ----------
+let dashUser = null;
+let statsRequestId = 0;
+
+function setupProgramTabs() {
+  const tabs = document.querySelectorAll(".prog-tab");
+  tabs.forEach(tab => tab.addEventListener("click", () => updateLinks(tab.dataset.prog, true)));
+  updateLinks(currentProg(), false);
+}
+
+function updateLinks(prog, fetchStats) {
+  const tabs = document.querySelectorAll(".prog-tab");
+  if (prog === "public-health") {
+    dToast("Public Health is coming soon! Stay tuned.");
+    const savedProg = currentProg();
+    tabs.forEach(t => t.classList.toggle("active", t.dataset.prog === savedProg));
+    return;
+  }
+  if (!dSlug(prog)) prog = "nursing";
+  tabs.forEach(t => t.classList.toggle("active", t.dataset.prog === prog));
+  const linkArticles = document.getElementById("link-articles");
+  const linkLeaderboard = document.getElementById("link-leaderboard");
+  if (linkArticles) linkArticles.href = `${prog}/index.html`;
+  if (linkLeaderboard) linkLeaderboard.href = `leaderboard.html?prog=${prog}`;
+  try { localStorage.setItem("algocare_dashboard_prog", prog); } catch (e) {}
+  if (fetchStats) updateStats(prog);
+}
+
+async function updateStats(prog) {
+  const statQs = document.getElementById("stat-qs");
+  const statScore = document.getElementById("stat-score");
+  const statStreak = document.getElementById("stat-streak");
+  const statRank = document.getElementById("stat-rank");
+  const recentList = document.getElementById("recentScoresList");
+  if (!statQs || !dashUser) return;
+  const reqId = ++statsRequestId;
+  const dash = `<span style="font-size: 0.9rem; color: var(--ink-soft);">-</span>`;
 
   try {
-    const state = JSON.parse(savedExamStr);
-    
-    // Clear if expired or finished
-    if (state.isFinished || (state.endTime && Date.now() >= state.endTime)) {
-      localStorage.removeItem("algocare_exam_state");
-      window.location.href = targetUrl; 
+    const res = await fetchWithAuth(`${API_URL}/get-stats?program=${encodeURIComponent(prog)}`);
+    if (!res.ok) throw new Error(`Worker Error ${res.status}`);
+    const raw = await res.json();
+    if (reqId !== statsRequestId) return; // a newer tab click superseded this
+    const data = Array.isArray(raw) ? raw : [];
+
+    if (data.length === 0) {
+      statQs.innerHTML = "0"; statScore.innerHTML = "0%"; statStreak.innerHTML = "🔥 0";
+      if (statRank) statRank.innerHTML = "-";
+      recentList.innerHTML = `<li style="padding: 8px 0; color: var(--ink-soft);">No tests taken yet.</li>`;
       return;
     }
 
-    // If the saved mode matches the button clicked, show custom modal
-    if (state.mode === targetMode) {
-      const overlay = document.createElement("div");
-      overlay.className = "modal-overlay";
-      overlay.innerHTML = `
-        <div class="modal-content">
-          <h2>Unfinished Exam</h2>
-          <p>You have an unfinished ${targetMode === 'practice' ? 'Practice' : 'Real-Feel'} exam. Do you want to resume or start a new one?</p>
-          <div class="modal-actions" style="flex-direction: column;">
-            <button class="btn" id="resumeBtn" style="width:100%;">Resume Exam</button>
-            <button class="btn btn-secondary" id="newBtn" style="width:100%;">Start New Exam</button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(overlay);
+    const toKey = (d) => d.toLocaleDateString('en-CA');
+    const todayDate = new Date();
+    const today = toKey(todayDate);
+    const yDate = new Date(); yDate.setDate(yDate.getDate() - 1);
+    const yesterday = toKey(yDate);
 
-      document.getElementById("resumeBtn").onclick = () => {
-        window.location.href = `/${prog}/cbt/exam.html${state.search}`;
-      };
-      
-      document.getElementById("newBtn").onclick = () => {
-        localStorage.removeItem("algocare_exam_state");
-        localStorage.removeItem("algocare_results_state"); // Clear stale results too
-        window.location.href = targetUrl;
-      };
-    } else {
-      // If mode doesn't match, just go to the target URL
-      window.location.href = targetUrl;
+    statQs.innerHTML = data.filter(d => toKey(new Date(d.created_at)) === today)
+      .reduce((sum, d) => sum + (d.attempted || d.question_count || 0), 0);
+
+    const totalCorrect = data.reduce((sum, d) => sum + (d.correct || 0), 0);
+    const totalQuestions = data.reduce((sum, d) => sum + (d.question_count || 0), 0);
+    statScore.innerHTML = totalQuestions > 0 ? `${Math.round((totalCorrect / totalQuestions) * 100)}%` : "0%";
+
+    const dates = [...new Set(data.map(d => toKey(new Date(d.created_at))))].sort().reverse();
+    let streak = 0;
+    if (dates.length > 0 && (dates[0] === today || dates[0] === yesterday)) {
+      const cursor = new Date(dates[0] + "T00:00:00");
+      for (const ds of dates) {
+        if (ds === toKey(cursor)) { streak++; cursor.setDate(cursor.getDate() - 1); } else { break; }
+      }
     }
-  } catch (e) {
-    localStorage.removeItem("algocare_exam_state");
-    window.location.href = targetUrl;
+    statStreak.innerHTML = `🔥 ${streak}`;
+
+    if (statRank) {
+      try {
+        const lbRes = await fetchWithAuth(`${API_URL}/leaderboard?program=${encodeURIComponent(prog)}&mode=practice`);
+        if (reqId !== statsRequestId) return;
+        if (lbRes.ok) {
+          const lbData = await lbRes.json();
+          const myIndex = Array.isArray(lbData) ? lbData.findIndex(r => r.user_id === dashUser.id) : -1;
+          if (myIndex !== -1) {
+            const rank = myIndex + 1;
+            let displayRank = `#${rank}`;
+            if (rank === 1) displayRank = "🥇 #1";
+            else if (rank === 2) displayRank = "🥈 #2";
+            else if (rank === 3) displayRank = "🥉 #3";
+            statRank.innerHTML = `<span style="font-size: 1rem; color: var(--scrub);">${displayRank}</span>`;
+          } else { statRank.innerHTML = dash; }
+        } else { statRank.innerHTML = dash; }
+      } catch (e) { statRank.innerHTML = dash; }
+    }
+
+    recentList.innerHTML = data.slice(0, 3).map(r => {
+      const qc = r.question_count || 0;
+      const pct = qc > 0 ? Math.round(((r.correct || 0) / qc) * 100) : 0;
+      const color = pct >= 50 ? 'var(--scrub)' : 'var(--brick)';
+      const ident = String(r.test_identifier || '').replace(/-/g, ' ');
+      const shortId = ident.length > 15 ? ident.substring(0, 15) + "..." : ident;
+      const title = r.test_type === 'real_feel' ? 'Real-Feel Exam' : 'Practice: ' + shortId;
+      return `<li style="display:flex; justify-content:space-between; padding: 12px 0; border-bottom: 1px solid var(--grey-line);"><span style="font-weight:600; color:var(--ink);">${dEsc(title)}</span><span style="color: ${color}; font-weight: 700;">${r.correct || 0}/${qc} (${pct}%)</span></li>`;
+    }).join("");
+  } catch (err) {
+    if (reqId !== statsRequestId) return;
+    recentList.innerHTML = `<li style="padding: 8px 0; color: var(--brick); font-size:0.8rem;">Could not load stats. ${dEsc(err.message)}</li>`;
   }
 }
 
-// 3. Load Dashboard Data Safely
-document.addEventListener("DOMContentLoaded", async () => {
+// ---------- profile ----------
+function nameFromUser(u) {
+  const meta = (u && u.user_metadata) || {};
+  if (meta.username && meta.username.trim() !== "") return meta.username;
+  if (meta.name && meta.name.trim() !== "") return meta.name.split(' ')[0];
+  const em = (u && u.email) || "";
+  return em.split('@')[0] || "Student";
+}
+
+function setAvatar(url, name) {
+  const el = document.getElementById("dashAvatar");
+  if (!el) return;
+  if (typeof url === "string" && /^https:\/\//i.test(url)) {
+    el.textContent = "";
+    const img = document.createElement("img");
+    img.src = url; img.alt = "Profile";
+    img.onerror = () => { el.textContent = name.charAt(0).toUpperCase(); };
+    el.appendChild(img);
+  } else {
+    el.textContent = name.charAt(0).toUpperCase();
+  }
+}
+
+async function checkAdmin() {
   try {
-    const session = getSession();
-    if (!session) { window.location.href = "/login"; return; }
+    const adminRes = await fetchWithAuth(`${API_URL}/check-admin`);
+    if (!adminRes.ok) return;
+    const adminData = await adminRes.json();
+    if (adminData.isAdmin) {
+      const container = document.getElementById("adminBtnContainer");
+      if (container) container.innerHTML = `<a href="admin.html" style="display:inline-flex; align-items:center; gap:8px; background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none; font-size:0.85rem; box-shadow: var(--shadow-sm);">🛡️ Admin Panel</a>`;
+    }
+  } catch (err) { console.warn("Admin check failed", err); }
+}
 
-    const user = session.user;
-    
-    let displayName = "Student";
-    try {
-      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-        headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${session.access_token}` }
-      });
+async function bootDashboard() {
+  // 1. Tabs and exam-resume interception work immediately, before any network call
+  try { setupProgramTabs(); } catch (e) { console.error(e); }
+
+  // 2. Session
+  let session = null;
+  try { session = getSession(); } catch (e) { console.error(e); }
+  if (!session || !session.user) { window.location.href = "login"; return; }
+  dashUser = session.user;
+
+  // 3. Show name/avatar right away from the cached session
+  let displayName = nameFromUser(dashUser);
+  const greeting = document.getElementById("greeting");
+  if (greeting) greeting.textContent = displayName;
+  setAvatar(dashUser.user_metadata && dashUser.user_metadata.avatar_url, displayName);
+
+  // 4. Stats and admin check run in the background
+  updateStats(currentProg());
+  checkAdmin();
+
+  // 5. Refresh profile from Supabase (with timeout); failures are harmless
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${session.access_token}` },
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (res.ok) {
       const freshUser = await res.json();
-      const meta = freshUser.user_metadata || {};
-      if (meta.username && meta.username.trim() !== "") displayName = meta.username;
-      else if (meta.name && meta.name.trim() !== "") displayName = meta.name.split(' ')[0];
-      else displayName = freshUser.email.split('@')[0];
-      session.user.user_metadata = meta;
-      localStorage.setItem("algocare_session", JSON.stringify(session));
-    } catch (err) { displayName = user.user_metadata?.username || user.email.split('@')[0]; }
-
-    document.getElementById("greeting").textContent = displayName;
-    
-    const dashAvatar = document.getElementById("dashAvatar");
-    if (dashAvatar) {
-      const avatarUrl = user.user_metadata?.avatar_url;
-      if (avatarUrl) dashAvatar.innerHTML = `<img src="${avatarUrl}" alt="Profile">`;
-      else dashAvatar.textContent = displayName.charAt(0).toUpperCase();
-    }
-
-    try {
-      const adminRes = await fetchWithAuth(`${API_URL}/check-admin`);
-      if (adminRes.ok) {
-        const adminData = await adminRes.json();
-        if (adminData.isAdmin) {
-          const container = document.getElementById("adminBtnContainer");
-          if (container) container.innerHTML = `<a href="/admin.html" style="display:inline-flex; align-items:center; gap:8px; background:var(--ink); color:#fff; padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none; font-size:0.85rem; box-shadow: var(--shadow-sm);">🛡️ Admin Panel</a>`;
-        }
+      if (freshUser && typeof freshUser === "object") {
+        const meta = freshUser.user_metadata || {};
+        session.user.user_metadata = meta;
+        try { localStorage.setItem("algocare_session", JSON.stringify(session)); } catch (e) {}
+        displayName = nameFromUser(freshUser.email ? freshUser : { user_metadata: meta, email: dashUser.email });
+        if (greeting) greeting.textContent = displayName;
+        setAvatar(meta.avatar_url, displayName);
       }
-    } catch (err) { console.warn("Admin check failed", err); }
-
-    const tabs = document.querySelectorAll(".prog-tab");
-    const linkArticles = document.getElementById("link-articles");
-    const linkLeaderboard = document.getElementById("link-leaderboard");
-
-    async function updateStats(prog) {
-      const statQs = document.getElementById("stat-qs");
-      const statScore = document.getElementById("stat-score");
-      const statStreak = document.getElementById("stat-streak");
-      const statRank = document.getElementById("stat-rank");
-      const recentList = document.getElementById("recentScoresList");
-      if (!statQs) return; 
-      
-      try {
-        const res = await fetchWithAuth(`${API_URL}/get-stats?program=${prog}`);
-        if (!res.ok) throw new Error(`Worker Error ${res.status}`);
-        const data = await res.json();
-        
-        if (data.length === 0) {
-          statQs.innerHTML = "0"; statScore.innerHTML = "0%"; statStreak.innerHTML = "🔥 0";
-          if (statRank) statRank.innerHTML = "-";
-          recentList.innerHTML = `<li style="padding: 8px 0; color: var(--ink-soft);">No tests taken yet.</li>`;
-          return;
-        }
-
-        const today = new Date().toLocaleDateString('en-CA'); 
-        statQs.innerHTML = data.filter(d => new Date(d.created_at).toLocaleDateString('en-CA') === today).reduce((sum, d) => sum + (d.attempted || d.question_count || 0), 0);
-        
-        const totalCorrect = data.reduce((sum, d) => sum + d.correct, 0);
-        const totalQuestions = data.reduce((sum, d) => sum + d.question_count, 0);
-        statScore.innerHTML = totalQuestions > 0 ? `${Math.round((totalCorrect / totalQuestions) * 100)}%` : "0%";
-        
-        const dates = [...new Set(data.map(d => new Date(d.created_at).toLocaleDateString('en-CA')))].sort().reverse();
-        let streak = 0;
-        const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('en-CA');
-        if (dates.length > 0 && (dates[0] === today || dates[0] === yesterday)) {
-          let expectedDate = new Date(dates[0]);
-          for (let dateStr of dates) {
-            if (dateStr === expectedDate.toLocaleDateString('en-CA')) { streak++; expectedDate.setDate(expectedDate.getDate() - 1); } else { break; }
-          }
-        }
-        statStreak.innerHTML = `🔥 ${streak}`;
-
-        if (statRank) {
-          try {
-            const lbRes = await fetchWithAuth(`${API_URL}/leaderboard?program=${prog}&mode=practice`);
-            if (lbRes.ok) {
-              const lbData = await lbRes.json();
-              const myIndex = lbData.findIndex(r => r.user_id === user.id);
-              if (myIndex !== -1) {
-                const rank = myIndex + 1;
-                let displayRank = `#${rank}`;
-                if (rank === 1) displayRank = "🥇 #1";
-                else if (rank === 2) displayRank = "🥈 #2";
-                else if (rank === 3) displayRank = "🥉 #3";
-                statRank.innerHTML = `<span style="font-size: 1rem; color: var(--scrub);">${displayRank}</span>`;
-              } else { statRank.innerHTML = `<span style="font-size: 0.9rem; color: var(--ink-soft);">-</span>`; }
-            } else { statRank.innerHTML = `<span style="font-size: 0.9rem; color: var(--ink-soft);">-</span>`; }
-          } catch { statRank.innerHTML = `<span style="font-size: 0.9rem; color: var(--ink-soft);">-</span>`; }
-        }
-
-        recentList.innerHTML = data.slice(0, 3).map(r => {
-          const pct = Math.round((r.correct / r.question_count) * 100);
-          const color = pct >= 50 ? 'var(--scrub)' : 'var(--brick)';
-          const title = r.test_type === 'real_feel' ? 'Real-Feel Exam' : 'Practice: ' + (r.test_identifier || '').replace(/-/g, ' ').substring(0, 15);
-          return `<li style="display:flex; justify-content:space-between; padding: 12px 0; border-bottom: 1px solid var(--grey-line);"><span style="font-weight:600; color:var(--ink);">${esc(title)}...</span><span style="color: ${color}; font-weight: 700;">${r.correct}/${r.question_count} (${pct}%)</span></li>`;
-        }).join("");
-      } catch (err) { recentList.innerHTML = `<li style="padding: 8px 0; color: var(--brick); font-size:0.8rem;">ERROR: ${err.message}</li>`; }
     }
+  } catch (err) { console.warn("Profile refresh failed", err); }
+}
 
-    function updateLinks(prog) {
-      if (prog === "public-health") {
-        alert("Public Health is coming soon! Stay tuned.");
-        const savedProg = localStorage.getItem("algocare_dashboard_prog") || "nursing";
-        tabs.forEach(t => t.classList.toggle("active", t.dataset.prog === savedProg));
-        return;
-      }
-      tabs.forEach(t => t.classList.toggle("active", t.dataset.prog === prog));
-      if (linkArticles) linkArticles.href = `/${prog}/index.html`;
-      if (linkLeaderboard) linkLeaderboard.href = `/leaderboard.html?prog=${prog}`;
-      localStorage.setItem("algocare_dashboard_prog", prog);
-      updateStats(prog);
-    }
-
-    tabs.forEach(tab => tab.addEventListener("click", () => updateLinks(tab.dataset.prog)));
-    updateLinks(localStorage.getItem("algocare_dashboard_prog") || "nursing");
-
-  } catch (err) { console.error("CRITICAL DASHBOARD ERROR:", err); }
-});
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bootDashboard);
+else bootDashboard();
