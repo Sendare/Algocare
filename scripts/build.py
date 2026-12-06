@@ -296,6 +296,11 @@ def main():
         print(f"\n📚 Building Program: {prog}")
         (DOCS_DIR / prog).mkdir(parents=True, exist_ok=True)
         (DOCS_DIR / prog / "data").mkdir(exist_ok=True)
+        # Ensure the assets folder is copied into the program directory
+        if not (DOCS_DIR / prog / "assets").exists(): 
+            shutil.copytree(ASSETS_DIR, DOCS_DIR / prog / "assets")
+            print(f"✅ Copied assets to {prog}/assets")
+
         (DOCS_DIR / prog / "cbt").mkdir(exist_ok=True)
 
         for page in ["practice-setup.html", "exam-setup.html", "exam.html"]:
