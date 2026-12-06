@@ -9,7 +9,6 @@
 <link rel="stylesheet" href="../assets/exam.css">
 </head>
 <body class="exam-body">
-
 <header class="exam-header">
   <div class="exam-header-left">
     <span class="exam-header-title">Algocare CBT</span>
@@ -23,15 +22,9 @@
     <button class="exam-btn-submit" onclick="handleSubmitClick()">Submit</button>
   </div>
 </header>
-
 <div id="examRoot" style="display:flex; flex-direction:column; flex:1; overflow:hidden;"></div>
-
-<!-- Calculator Modal -->
 <div id="calcModal" class="calc-modal">
-  <div class="calc-header">
-    <span>Calculator</span>
-    <button class="calc-close" onclick="toggleCalculator()">✕</button>
-  </div>
+  <div class="calc-header"><span>Calculator</span><button class="calc-close" onclick="toggleCalculator()">✕</button></div>
   <div class="calc-display" id="calcDisplay">0</div>
   <div class="calc-grid">
     <button class="calc-btn" onclick="calcInput('7')">7</button><button class="calc-btn" onclick="calcInput('8')">8</button><button class="calc-btn" onclick="calcInput('9')">9</button><button class="calc-btn op" onclick="calcInput('/')">÷</button>
@@ -41,7 +34,6 @@
     <button class="calc-btn eq" onclick="calcInput('=')">=</button>
   </div>
 </div>
-
 <script src="../assets/auth.js"></script>
 <script src="../assets/analytics.js"></script>
 <script src="../assets/exam.js"></script>
