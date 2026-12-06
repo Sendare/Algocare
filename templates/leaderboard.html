@@ -11,11 +11,6 @@
   .lb-header h1 { font-size: 2rem; margin-bottom: 8px; color: var(--ink); }
   .lb-header p { color: var(--ink-soft); font-size: 1rem; }
   
-  .lb-controls { display: flex; justify-content: center; margin-bottom: 32px; }
-  .segmented-control { display: flex; background: var(--grey-line); padding: 4px; border-radius: 10px; width: 100%; max-width: 400px; }
-  .toggle-btn { flex: 1; padding: 10px; background: none; border: none; border-radius: 8px; font-weight: 600; font-size: 0.9rem; color: var(--ink-soft); cursor: pointer; transition: all 0.2s; text-align: center; }
-  .toggle-btn.active { color: var(--ink); background: var(--card); box-shadow: var(--shadow-sm); }
-
   .lb-table { width: 100%; border-collapse: separate; border-spacing: 0 8px; }
   .lb-table th { text-align: left; font-family: var(--mono); font-size: 0.75rem; text-transform: uppercase; color: var(--grey); padding: 0 16px 8px; font-weight: 600; }
   .lb-table td { background: var(--card); padding: 16px; border-top: 1px solid var(--grey-line); border-bottom: 1px solid var(--grey-line); vertical-align: middle; }
@@ -23,10 +18,6 @@
   .lb-table tr td:last-child { border-right: 1px solid var(--grey-line); border-top-right-radius: 12px; border-bottom-right-radius: 12px; text-align: right; }
   
   .lb-table tr:hover td { background: var(--paper); }
-  
-  /* Highlight Current User */
-  .lb-table tr.is-me td { border-color: var(--scrub); background: var(--scrub-soft); }
-  .lb-table tr.is-me td:first-child { border-left: 3px solid var(--scrub); }
 
   /* Top 3 Styling */
   .lb-table tr.rank-1 td { border-color: #FFD700; background: #FFFDF5; box-shadow: 0 4px 12px rgba(255, 215, 0, 0.1); }
@@ -53,20 +44,13 @@
 
 <div class="container">
   <div class="lb-header">
-    <h1>🏆 Leaderboard</h1>
-    <p>Top scores across the platform.</p>
-  </div>
-
-  <div class="lb-controls">
-    <div class="segmented-control" id="modeToggle">
-      <button class="toggle-btn active" data-mode="real_feel">Real-Feel Exam</button>
-      <button class="toggle-btn" data-mode="practice">Practice Mode</button>
-    </div>
+    <h1>🏆 Global Leaderboard</h1>
+    <p>Top scores across all programs and exams.</p>
   </div>
 
   <div id="leaderboardContainer">
     <table class="lb-table">
-      <thead><tr><th>Rank</th><th>Student</th><th style="text-align:right;">Score</th></tr></thead>
+      <thead><tr><th>Rank</th><th>Student</th><th style="text-align:right;">Points</th></tr></thead>
       <tbody>
         <tr><td><div class="skeleton skeleton-text" style="width: 30px; margin:0 auto;"></div></td><td><div class="skeleton skeleton-text" style="width: 120px;"></div></td><td><div class="skeleton skeleton-text" style="width: 50px; float:right;"></div></td></tr>
         <tr><td><div class="skeleton skeleton-text" style="width: 30px; margin:0 auto;"></div></td><td><div class="skeleton skeleton-text" style="width: 100px;"></div></td><td><div class="skeleton skeleton-text" style="width: 50px; float:right;"></div></td></tr>
