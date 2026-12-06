@@ -1,52 +1,14 @@
 const API_URL = "https://algocare-api.abdul01abdul03.workers.dev";
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const session = getSession();
   if (!session) { window.location.href = "/login"; return; }
 
   const container = document.getElementById("leaderboardContainer");
 
-  // --- FAKE NIGERIAN DATA GENERATOR ---
-  function getFakeUsers() {
-    const saved = localStorage.getItem("algocare_fake_leaderboard");
-    if (saved) {
-      try { return JSON.parse(saved); } catch(e) {}
-    }
-
-    const firstNames = [
-      "Adebayo", "Chinedu", "Aisha", "Oluwaseun", "Emeka", "Fatima", "Temitope", "Obinna", "Zainab", "Ayomide",
-      "Ibrahim", "Ngozi", "Babatunde", "Chiamaka", "Musa", "Funmilayo", "Oluwafemi", "Ifeoma", "Abubakar", "Folake",
-      "Uche", "Halima", "Akintunde", "Adaeze", "Yusuf", "Olamide", "Chisom", "Bello", "Damilola", "Ezinne",
-      "Sadiq", "Oluwatobi", "Nkechi", "Kelechi", "Amina", "Bolaji", "Tochukwu", "Hauwa", "Folarin", "Chidi"
-    ];
-    const lastNames = [
-      "Okafor", "Adeyemi", "Bello", "Nwachukwu", "Abubakar", "Oluwole", "Eze", "Adebisi", "Musa", "Chukwu",
-      "Ibrahim", "Ogunleye", "Okonkwo", "Aliyu", "Afolabi", "Nnamdi", "Yusuf", "Adesina", "Obi", "Sani"
-    ];
-    const emojis = ["", "", "✨", "🔥", "💡", "🎓", "🩺", "💪", "🚀", "👑", "🌟", "🥇", "⚡", "🎯", "🧠"];
-    
-    function getRandomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
-
-    const fakes = [];
-    const count = getRandomInt(50, 100);
-    for (let i = 0; i < count; i++) {
-      const fName = firstNames[getRandomInt(0, firstNames.length - 1)];
-      const lName = lastNames[getRandomInt(0, lastNames.length - 1)];
-      const emoji = emojis[getRandomInt(0, emojis.length - 1)];
-      fakes.push({
-        user_id: `fake_${i}`,
-        user_name: `${fName} ${lName.charAt(0)}. ${emoji}`.trim(),
-        total_points: getRandomInt(150, 1200) // Random realistic score based on weights
-      });
-    }
-    
-    localStorage.setItem("algocare_fake_leaderboard", JSON.stringify(fakes));
-    return fakes;
-  }
-
   async function fetchLeaderboard() {
     try {
-      // 1. Fetch Global Real Data
+      // 1. Fetch Real Global Data
       let realData = [];
       try {
         const res = await fetchWithAuth(`${API_URL}/global-leaderboard`);
@@ -56,13 +18,18 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       } catch (e) { console.warn("Could not fetch real leaderboard data", e); }
 
-      // 2. Get Fake Data (Persistent)
-      const fakeData = getFakeUsers();
+      // 2. Fetch Fake Data (Static JSON File)
+      let fakeData = [];
+      try {
+        const fakeRes = await fetch('/assets/fake_leaderboard.json?v=' + new Date().getTime());
+        if (fakeRes.ok) {
+          fakeData = await fakeRes.json();
+        }
+      } catch (e) { console.warn("Could not fetch fake leaderboard data", e); }
 
-      // 3. Combine and Sort
+      // 3. Combine, filter duplicates, and sort
       let combined = [...realData, ...fakeData];
       
-      // Remove duplicates just in case
       const seen = new Set();
       combined = combined.filter(u => {
         if (seen.has(u.user_id)) return false;
@@ -88,6 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
         else if (rank === 2) rankDisplay = "🥈";
         else if (rank === 3) rankDisplay = "🥉";
 
+        // Name fallback logic
         let name = row.user_name;
         if (!name || name === 'N/A' || name === 'null' || name === 'Student') {
             name = "Anonymous";

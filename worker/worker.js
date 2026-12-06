@@ -2,7 +2,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+/g, '/');
-    
+
     const corsHeaders = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -14,7 +14,7 @@ export default {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown-ip";
     const minuteWindow = Math.floor(Date.now() / 60000);
     const kvKey = `rate:${ip}:${minuteWindow}`;
-    
+
     try {
       const currentCountStr = await env.RATE_LIMIT_KV.get(kvKey);
       const currentCount = parseInt(currentCountStr || "0", 10);
@@ -41,13 +41,11 @@ export default {
       if (!userRes.ok) return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: corsHeaders });
       const user = await userRes.json();
 
-      // --- CHECK ADMIN ENDPOINT ---
       if (path === "/check-admin" && request.method === "GET") {
         const isAdmin = user.email === env.ADMIN_EMAIL;
         return new Response(JSON.stringify({ isAdmin }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
-      // --- ADMIN ENDPOINT ---
       if (path === "/admin-data" && request.method === "GET") {
         if (user.email !== env.ADMIN_EMAIL) {
           return new Response(JSON.stringify({ error: "Forbidden: Admin access only" }), { status: 403, headers: corsHeaders });
@@ -94,7 +92,6 @@ export default {
         return new Response(JSON.stringify({ users, feedback, logs, articles, totalFeedback, totalLogs }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
-      // --- UPDATE PROFILE ---
       if (path === "/update-profile" && request.method === "POST") {
         const b = await request.json();
         const avatar = typeof b.avatar_url === "string" && b.avatar_url.startsWith(`${supabaseUrl}/storage/v1/object/public/avatars/`) ? b.avatar_url : (user.user_metadata?.avatar_url || null);
@@ -115,13 +112,12 @@ export default {
           headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({ user_metadata: meta })
         });
-        
+
         if (!r.ok) return new Response(await r.text(), { status: 400, headers: corsHeaders });
         const updated = await r.json();
         return new Response(JSON.stringify({ user: updated }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
-      // --- LOG EVENT ---
       if (path === "/log-event" && request.method === "POST") {
         const table = url.searchParams.get("table");
         const TABLES = {
@@ -129,7 +125,7 @@ export default {
           feedback: ["program","test_type","stars","comment"],
           article_events: ["program","topic_id","event_type"]
         };
-        
+
         if (!TABLES[table]) return new Response(JSON.stringify({ error: "Invalid table" }), { status: 400, headers: corsHeaders });
 
         const raw = await request.json();
@@ -156,16 +152,15 @@ export default {
           headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json", "Prefer": "return=minimal" },
           body: JSON.stringify(row)
         });
-        
+
         if (!res.ok) return new Response(await res.text(), { status: 400, headers: corsHeaders });
         return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
-      // --- GET STATS ---
       if (path === "/get-stats" && request.method === "GET") {
         const program = url.searchParams.get("program");
         if (!["nursing", "midwifery"].includes(program)) return new Response(JSON.stringify({ error: "Invalid program" }), { status: 400, headers: corsHeaders });
-        
+
         const res = await fetch(`${supabaseUrl}/rest/v1/exam_logs?user_id=eq.${user.id}&program=eq.${encodeURIComponent(program)}&event_type=eq.finished&order=created_at.desc&select=*`, {
           headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}` }
         });
@@ -173,18 +168,10 @@ export default {
         return new Response(await res.text(), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
-      // --- LEADERBOARD ---
-      if (path === "/leaderboard" && request.method === "GET") {
-        const program = url.searchParams.get("program");
-        const mode = url.searchParams.get("mode");
-        if (!["nursing", "midwifery"].includes(program) || !["real_feel", "practice"].includes(mode)) {
-          return new Response(JSON.stringify({ error: "Invalid params" }), { status: 400, headers: corsHeaders });
-        }
-        
-        const res = await fetch(`${supabaseUrl}/rest/v1/rpc/get_leaderboard`, {
+      if (path === "/global-leaderboard" && request.method === "GET") {
+        const res = await fetch(`${supabaseUrl}/rest/v1/rpc/get_global_leaderboard`, {
           method: "POST",
-          headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ prog: program, test_mode: mode, limit_count: 20 })
+          headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}`, "Content-Type": "application/json" }
         });
         if (!res.ok) throw new Error(await res.text());
         return new Response(await res.text(), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
