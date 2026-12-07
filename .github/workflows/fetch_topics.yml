@@ -23,10 +23,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # Add the env mapping here so Python can read the secret!
       - name: Run Fetch Topics for Nursing
+        env:
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
         run: python fetch_topics.py nursing
 
       - name: Run Fetch Topics for Midwifery
+        env:
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
         run: python fetch_topics.py midwifery
 
       - name: Commit and Push
