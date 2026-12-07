@@ -168,6 +168,22 @@ export default {
         return new Response(await res.text(), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
 
+      if (path === "/delete-feedback" && request.method === "POST") {
+        if (user.email !== env.ADMIN_EMAIL) {
+          return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: corsHeaders });
+        }
+        const body = await request.json();
+        const id = body.id;
+        if (!id) return new Response(JSON.stringify({ error: "Missing ID" }), { status: 400, headers: corsHeaders });
+
+        const res = await fetch(`${supabaseUrl}/rest/v1/feedback?id=eq.${id}`, {
+          method: "DELETE",
+          headers: { "apikey": serviceKey, "Authorization": `Bearer ${serviceKey}` }
+        });
+        if (!res.ok) throw new Error(await res.text());
+        return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+
       if (path === "/global-leaderboard" && request.method === "GET") {
         const res = await fetch(`${supabaseUrl}/rest/v1/rpc/get_global_leaderboard`, {
           method: "POST",

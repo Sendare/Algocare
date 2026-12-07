@@ -7,55 +7,79 @@ function switchTab(tabName) {
   document.getElementById(`tab-${tabName}`).classList.add('active');
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
+async function loadAdminData() {
+  const loading = document.getElementById("loading");
+  loading.style.display = "block";
+  
+  // Reset skeletons for stat boxes
+  ["total-users", "total-tests", "total-feedback", "total-reports"].forEach(id => {
+    document.getElementById(id).innerHTML = '<div class="skeleton" style="width: 30px; height: 20px; display:inline-block;"></div>';
+  });
+
   const session = getSession();
   const user = session ? session.user : null;
-  
-  // Frontend security check
   if (!user || user.email !== "abdul01abdul03@gmail.com") {
     window.location.href = "/dashboard.html";
     return;
   }
 
   try {
-    const res = await fetch(`${API_URL}/admin-data`, {
-      headers: { "Authorization": `Bearer ${session.access_token}` }
-    });
-    
+    const res = await fetchWithAuth(`${API_URL}/admin-data`);
     if (!res.ok) throw new Error(await res.text());
     const data = await res.json();
 
+    // Split Feedback and Question Reports
+    const generalFeedback = data.feedback.filter(f => f.test_type !== 'Question Report');
+    const questionReports = data.feedback.filter(f => f.test_type === 'Question Report');
+
     // Populate Stats
-    document.getElementById("total-users").innerHTML = data.users.length;
-    document.getElementById("total-feedback").innerHTML = data.totalFeedback;
-    // Count only 'finished' tests for total tests
-    document.getElementById("total-tests").innerHTML = data.totalLogs;
+    document.getElementById("total-users").textContent = data.users.length;
+    document.getElementById("total-tests").textContent = data.totalLogs;
+    document.getElementById("total-feedback").textContent = generalFeedback.length;
+    document.getElementById("total-reports").textContent = questionReports.length;
 
     // Populate Users Table
-    const usersBody = document.getElementById("users-body");
-    usersBody.innerHTML = data.users.map(u => `
+    document.getElementById("users-body").innerHTML = data.users.map(u => `
       <tr>
         <td style="font-weight:600;">${esc(u.name)}</td>
         <td>${esc(u.email)}</td>
         <td>${esc(u.school || "N/A")}</td>
-        <td>${new Date(u.joined).toLocaleDateString()}</td>
       </tr>
     `).join("");
 
     // Populate Feedback Table
-    const fbBody = document.getElementById("feedback-body");
-    fbBody.innerHTML = data.feedback.map(f => `
-      <tr>
+    document.getElementById("feedback-body").innerHTML = generalFeedback.map(f => `
+      <tr id="fb-row-${f.id}">
         <td>${esc(f.user_name || 'Anonymous')}</td>
         <td style="color:var(--amber); font-weight:bold;">${'★'.repeat(f.stars)}</td>
         <td><span class="badge ${f.test_type === 'Bug Report' ? 'badge-bad' : 'badge-good'}">${esc(f.test_type || 'General')}</span></td>
-        <td style="max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(f.comment || '-')}</td>
+        <td style="max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${esc(f.comment)}">${esc(f.comment || '-')}</td>
+        <td><button class="btn-delete" onclick="deleteFeedback('${f.id}')">Delete</button></td>
       </tr>
     `).join("");
 
-    // Populate Articles Table
-    const artBody = document.getElementById("articles-body");
-    artBody.innerHTML = data.articles.map(a => `
+    // Populate Reported Questions Table
+    document.getElementById("reports-body").innerHTML = questionReports.map(r => {
+      // Extract Question ID from the format "[Question: ID] Reason"
+      let qId = "Unknown";
+      let reason = r.comment || "";
+      const match = reason.match(/\[Question:\s*([^\]]+)\]\s*(.*)/);
+      if (match) {
+        qId = match[1];
+        reason = match[2];
+      }
+      
+      return `
+      <tr id="fb-row-${r.id}">
+        <td>${esc(r.user_name || 'Anonymous')}</td>
+        <td style="font-family:var(--mono); font-size:0.8rem;">${esc(qId)}</td>
+        <td style="max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${esc(reason)}">${esc(reason)}</td>
+        <td><button class="btn-delete" onclick="deleteFeedback('${r.id}')">Delete</button></td>
+      </tr>
+    `}).join("");
+
+    // Populate Articles
+    document.getElementById("articles-body").innerHTML = data.articles.map(a => `
       <tr>
         <td>${esc(a.user_name || 'Anonymous')}</td>
         <td style="font-family:var(--mono); font-size:0.8rem;">${esc(a.topic_id)}</td>
@@ -63,9 +87,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       </tr>
     `).join("");
 
-    // Populate Logs Table
-    const logsBody = document.getElementById("logs-body");
-    logsBody.innerHTML = data.logs.map(l => `
+    // Populate Exam Logs
+    document.getElementById("logs-body").innerHTML = data.logs.map(l => `
       <tr>
         <td>${esc(l.user_name || 'Anonymous')}</td>
         <td style="text-transform:capitalize;">${esc(l.program)}</td>
@@ -74,11 +97,37 @@ document.addEventListener("DOMContentLoaded", async () => {
       </tr>
     `).join("");
 
-    document.getElementById("loading").style.display = "none";
-    switchTab('users'); // Open Users tab by default
+    loading.style.display = "none";
+    switchTab('users');
 
   } catch (err) {
-    document.getElementById("loading").textContent = "Error: " + err.message;
-    document.getElementById("loading").style.color = "var(--brick)";
+    loading.textContent = "Error loading data: " + err.message;
+    loading.style.color = "var(--brick)";
   }
-});
+}
+
+window.deleteFeedback = async function(id) {
+  if (!confirm("Are you sure you want to delete this feedback?")) return;
+  
+  const row = document.getElementById(`fb-row-${id}`);
+  if (row) row.style.opacity = "0.5";
+
+  try {
+    const res = await fetchWithAuth(`${API_URL}/delete-feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id })
+    });
+    if (!res.ok) throw new Error(await res.text());
+    
+    if (row) row.remove();
+    // Optionally update the counts without full reload, but a refresh is easier to just trigger here
+    loadAdminData();
+    
+  } catch (err) {
+    alert("Failed to delete: " + err.message);
+    if (row) row.style.opacity = "1";
+  }
+};
+
+document.addEventListener("DOMContentLoaded", loadAdminData);
