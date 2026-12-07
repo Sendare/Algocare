@@ -1,4 +1,5 @@
 import json
+import time
 import sys
 from pathlib import Path
 from utils.ai_client import call_gemini
@@ -11,6 +12,8 @@ PROGRAM = sys.argv[1]
 CURRICULUM_PATH = f"curricula/{PROGRAM}.json"
 HEADINGS_PATH = f"data/{PROGRAM}/topic_headings.json"
 STATE_PATH = f"state/{PROGRAM}/generation_state.json"
+
+MAX_RUNTIME_SECONDS = 210 # 3.5 minutes hard stop
 
 PROGRAM_LABELS = {
     "nursing": {"students": "nursing students"},
@@ -89,36 +92,46 @@ def generate_headings_for_topic(topic):
     return {"headings": formatted_headings, "source": "coverage_augmented" if coverage else "ai_generated"}
 
 def main():
-    curriculum = load_json(CURRICULUM_PATH, {})
-    headings_data = load_json(HEADINGS_PATH, {})
-    state = load_json(STATE_PATH, {"headings_done": [], "articles_done": []})
-    state.setdefault("headings_done", [])
+    start_time = time.time()
+    processed_any = False
     
-    all_topics = get_all_topics(curriculum)
-    done_ids = set(state["headings_done"])
-    remaining = [t for t in all_topics if t["topic_id"] not in done_ids]
-
-    print(f"Program: {PROGRAM} | Remaining topics: {len(remaining)}")
-
-    if not remaining:
-        print("✅ All topics already have headings!")
-        return
-
-    # Process exactly ONE topic
-    topic = remaining[0]
-    topic_id = topic["topic_id"]
-    print(f"Generating headings for: {topic_id} - {topic['title']}")
-
-    try:
-        result = generate_headings_for_topic(topic)
-        headings_data[topic_id] = result
-        save_json(HEADINGS_PATH, headings_data)
+    while time.time() - start_time < MAX_RUNTIME_SECONDS:
+        curriculum = load_json(CURRICULUM_PATH, {})
+        headings_data = load_json(HEADINGS_PATH, {})
+        state = load_json(STATE_PATH, {"headings_done": [], "articles_done": []})
+        state.setdefault("headings_done", [])
         
-        state["headings_done"].append(topic_id)
-        save_json(STATE_PATH, state)
-        print(f"✅ Successfully generated {len(result['headings'])} headings for {topic_id}.")
-    except Exception as e:
-        print(f"⚠️ Failed on {topic_id}: {e}")
+        all_topics = get_all_topics(curriculum)
+        done_ids = set(state["headings_done"])
+        remaining = [t for t in all_topics if t["topic_id"] not in done_ids]
+
+        if not remaining:
+            print("✅ All topics already have headings!")
+            break
+
+        # Process exactly ONE topic per API call
+        topic = remaining[0]
+        topic_id = topic["topic_id"]
+        
+        try:
+            print(f"Generating headings for: {topic_id} - {topic['title']}...")
+            result = generate_headings_for_topic(topic)
+            headings_data[topic_id] = result
+            save_json(HEADINGS_PATH, headings_data)
+            
+            state["headings_done"].append(topic_id)
+            save_json(STATE_PATH, state)
+            
+            processed_any = True
+            print(f"✅ Successfully generated {len(result['headings'])} headings for {topic_id}.")
+        except Exception as e:
+            print(f"⚠️ Failed on {topic_id}: {e}. Skipping for this run.")
+            time.sleep(2) # Small delay before retrying the next topic
+
+    if processed_any:
+        print("\n🏁 Time limit reached. Run complete.")
+    else:
+        print("\n⏱️ Time limit reached without processing any new topics.")
 
 if __name__ == "__main__":
     main()
