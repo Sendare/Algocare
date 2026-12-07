@@ -102,7 +102,11 @@ def main():
         state.setdefault("headings_done", [])
         
         all_topics = get_all_topics(curriculum)
+        
+        # SAFETY: Check both the state file AND the actual headings JSON
         done_ids = set(state["headings_done"])
+        done_ids.update(headings_data.keys()) 
+        
         remaining = [t for t in all_topics if t["topic_id"] not in done_ids]
 
         if not remaining:
