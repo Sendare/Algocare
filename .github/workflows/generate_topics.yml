@@ -1,0 +1,27 @@
+name: Generate Topics
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install -r requirements.txt
+      - run: |
+          python generate_topics.py nursing || true
+          python generate_topics.py midwifery || true
+      - name: Commit
+        run: |
+          git config user.name "algocare-bot"
+          git config user.email "algocare-bot@users.noreply.github.com"
+          git add curricula/
+          git diff --cached --quiet || git commit -m "Auto: Generated new topics [skip ci]"
+          git pull --rebase --autostash
+          git push
