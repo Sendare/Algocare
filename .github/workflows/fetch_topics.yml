@@ -4,6 +4,10 @@ on:
     - cron: '*/5 * * * *' # Runs every 5 minutes
   workflow_dispatch: # Manual trigger
 
+concurrency:
+  group: fetch-topics
+  cancel-in-progress: true # Prevents overlapping runs
+
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -23,7 +27,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      # Add the env mapping here so Python can read the secret!
       - name: Run Fetch Topics for Nursing
         env:
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}

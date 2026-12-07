@@ -48,85 +48,89 @@ def save_json(path, data):
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 def get_base_name(name):
-    # Strips roman numerals (I, II, III, IV, V) and whitespace from the end
     return re.sub(r'\s+(I|II|III|IV|V|1|2|3|4|5)$', '', name).strip()
 
-def main():
-    start_time = time.time()
-    curriculum = load_json(CURRICULUM_PATH, {"curriculum": []})
-    
-    # Find all empty courses
-    empty_courses = [c for c in curriculum["curriculum"] if not c.get("units")]
-    if not empty_courses:
-        print("✅ All courses already have topics!")
-        return
-
-    # Group by base name
-    groups = {}
-    for c in empty_courses:
-        base = get_base_name(c["course_name"])
-        if base not in groups:
-            groups[base] = []
-        groups[base].append(c)
-
-    # Get the first group to process
-    target_group_name = list(groups.keys())[0]
-    target_group = groups[target_group_name]
-    
-    print(f"Processing group: {target_group_name} ({len(target_group)} courses)...")
-    for c in target_group:
-        print(f"  - {c['course_id']}: {c['course_name']}")
-    
-    # Build user prompt
+def process_group(target_group_name, target_group):
     user_prompt_lines = ["Generate topics for the following courses:"]
     for c in target_group:
         user_prompt_lines.append(f"- {c['course_id']}: {c['course_name']}")
     user_prompt = "\n".join(user_prompt_lines)
     
-    try:
-        result = call_gemini(SYSTEM_PROMPT, user_prompt)
-        
-        # Process each course in the group based on the AI response
-        for c in target_group:
-            course_id = c["course_id"]
-            ai_data = result.get(course_id)
+    result = call_gemini(SYSTEM_PROMPT, user_prompt)
+    
+    # Load fresh curriculum to update
+    curriculum = load_json(CURRICULUM_PATH, {"curriculum": []})
+    
+    for c in target_group:
+        course_id = c["course_id"]
+        ai_data = result.get(course_id)
+        if not ai_data or not ai_data.get("units"):
+            print(f"⚠️ AI did not return data for {course_id}")
+            continue
             
-            if not ai_data or not ai_data.get("units"):
-                print(f"⚠️ AI did not return data for {course_id}")
-                continue
-                
-            formatted_units = []
-            for u_idx, u in enumerate(ai_data["units"], start=1):
-                unit_name = u.get("unit_name", f"Unit {u_idx}")
-                formatted_topics = []
-                for t_idx, t_name in enumerate(u.get("topics", []), start=1):
-                    topic_id = f"{course_id}_U{u_idx}_T{t_idx}"
-                    formatted_topics.append({
-                        "topic_id": topic_id,
-                        "title": t_name,
-                        "order": t_idx,
-                        "path": [c["course_name"], unit_name],
-                        "coverage": []
-                    })
-                formatted_units.append({
-                    "unit_name": unit_name,
-                    "topics": formatted_topics
+        formatted_units = []
+        for u_idx, u in enumerate(ai_data["units"], start=1):
+            unit_name = u.get("unit_name", f"Unit {u_idx}")
+            formatted_topics = []
+            for t_idx, t_name in enumerate(u.get("topics", []), start=1):
+                topic_id = f"{course_id}_U{u_idx}_T{t_idx}"
+                formatted_topics.append({
+                    "topic_id": topic_id,
+                    "title": t_name,
+                    "order": t_idx,
+                    "path": [c["course_name"], unit_name],
+                    "coverage": []
                 })
-                
-            # Update the curriculum in place
-            for i, original in enumerate(curriculum["curriculum"]):
-                if original["course_id"] == course_id:
-                    curriculum["curriculum"][i]["units"] = formatted_units
-                    break
-                    
-            total_topics = sum(len(u["topics"]) for u in formatted_units)
-            print(f"✅ Generated {len(formatted_units)} units and {total_topics} topics for {course_id}.")
+            formatted_units.append({
+                "unit_name": unit_name,
+                "topics": formatted_topics
+            })
             
-        save_json(CURRICULUM_PATH, curriculum)
-        print("✅ Saved all updates.")
+        for i, original in enumerate(curriculum["curriculum"]):
+            if original["course_id"] == course_id:
+                curriculum["curriculum"][i]["units"] = formatted_units
+                break
+                
+        total_topics = sum(len(u["topics"]) for u in formatted_units)
+        print(f"✅ Generated {len(formatted_units)} units and {total_topics} topics for {course_id}.")
         
-    except Exception as e:
-        print(f"⚠️ Failed to process group: {e}")
+    save_json(CURRICULUM_PATH, curriculum)
+    print(f"✅ Saved all updates for group: {target_group_name}")
+
+def main():
+    start_time = time.time()
+    processed_any = False
+    
+    while time.time() - start_time < MAX_RUNTIME_SECONDS:
+        curriculum = load_json(CURRICULUM_PATH, {"curriculum": []})
+        empty_courses = [c for c in curriculum["curriculum"] if not c.get("units")]
+        
+        if not empty_courses:
+            print("✅ All courses already have topics!")
+            break
+
+        groups = {}
+        for c in empty_courses:
+            base = get_base_name(c["course_name"])
+            if base not in groups:
+                groups[base] = []
+            groups[base].append(c)
+
+        target_group_name = list(groups.keys())[0]
+        target_group = groups[target_group_name]
+        
+        print(f"\nProcessing group: {target_group_name} ({len(target_group)} courses)...")
+        try:
+            process_group(target_group_name, target_group)
+            processed_any = True
+        except Exception as e:
+            print(f"⚠️ Failed to process group {target_group_name}: {e}")
+            time.sleep(5) # Small delay on error to prevent hammering the API
+
+    if processed_any:
+        print("\n🏁 Time limit reached. Run complete.")
+    else:
+        print("\n⏱️ Time limit reached without processing any new groups.")
 
 if __name__ == "__main__":
     main()
