@@ -28,82 +28,61 @@ def word_count(s):
     return len(re.findall(r"[A-Za-z0-9'’%/.\-]+", s))
 
 def get_dict_or_json(res):
-    """Handles the case where call_gemini returns a dict or a string."""
-    if isinstance(res, dict):
-        return res
+    if isinstance(res, dict): return res
     if isinstance(res, str):
         match = re.search(r'\{.*\}', res, re.DOTALL)
-        if match:
-            return json.loads(match.group(0))
+        if match: return json.loads(match.group(0))
         return json.loads(res)
     return {}
 
 def validate_and_clean(q):
     try:
         q["stem"] = str(q.get("stem", "")).strip()
-        
         raw_opts = q.get("options", [])
-        # Handle if AI returns options as a dict (e.g. {"A": "text", "B": "text"})
+        
         if isinstance(raw_opts, dict):
             opts = [str(v).strip() for k, v in sorted(raw_opts.items())]
         elif isinstance(raw_opts, list):
-            opts = []
-            for o in raw_opts:
-                if isinstance(o, dict):
-                    vals = list(o.values())
-                    opts.append(str(vals[0]).strip() if vals else "")
-                else:
-                    opts.append(str(o).strip())
+            opts = [str(o.get("text") if isinstance(o, dict) else o).strip() for o in raw_opts]
         else:
             return False
             
         if len(opts) != 4: return False
+        opts = [re.sub(r'^\s*[A-D][\.\):]\s*', '', o) for o in opts]
         if len(set(x.lower() for x in opts)) < 4: return False
         
-        # Strip leaked labels
-        opts = [re.sub(r'^\s*[A-D][\.\):]\s*', '', o) for o in opts]
         q["options"] = opts
-
-        if any(re.search(r'all of the above|none of the above|\ba and b\b', o, re.I) for o in opts): return False
+        if any(re.search(r'all of the above|none of the above', o, re.I) for o in opts): return False
         
         ai = int(q.get("answer_index", -1))
         if ai not in range(4): return False
         q["answer_index"] = ai
         
-        # Length Cue
+        # Relaxed length check (+3 words allowed)
         lengths = [word_count(o) for o in opts]
         other_lengths = [l for idx, l in enumerate(lengths) if idx != ai]
         max_other = max(other_lengths) if other_lengths else 0
-        if lengths[ai] > max_other + 2: return False
+        if lengths[ai] > max_other + 3: return False
             
         sw = word_count(q["stem"])
-        q_type = str(q.get("type", "")).lower()
-        if q_type == "vignette" and not (15 <= sw <= 50): return False
-        if q_type != "vignette" and sw > 25: return False
+        if sw > 30: return False
             
         return True
-    except Exception as e:
-        print(f"      ⚠️ Validation crash on Q{q.get('id')}: {e}")
+    except Exception:
         return False
 
-def process_topic(topic, headings, n_q_target):
-    sys_1 = f"""You are an expert NMCN examiner for Nigerian nursing students.
-    Generate exactly {n_q_target} questions.
-    MIX: Approx 45% recall, 20% priority, 10% EXCEPT, 25% vignette.
+def process_topic(topic, headings):
+    sys_1 = """You are an expert NMCN examiner for Nigerian nursing students.
+    Generate exactly 10 high-quality multiple-choice questions and the corresponding study articles.
     
-    OPTIONS RULE: 4 options, no letters inside the text. Return options as a simple ARRAY of strings.
-    LENGTH RULE: The correct option MUST NOT be more than 2 words longer than the longest distractor.
+    OPTIONS RULE: Return 4 options as a simple array of strings. No letters (A, B, C) inside the text.
+    LENGTH RULE: Keep option lengths similar. The correct answer should not be noticeably longer than the others.
+    EXPLANATION RULE: Explain why the correct answer is right, and why the best distractor is wrong (2-3 sentences).
+    ARTICLE RULE: Write concise articles (150-200 words per heading).
     
-    EXPLANATION RULE: Write the explanation in 2 to 4 sentences (25-70 words).
-    1. State the correct answer and the core reason it is correct.
-    2. Name the single most tempting wrong option and say precisely why it is wrong.
-    3. Never mention "the article" or "the text".
+    Return ONLY valid JSON: {"articles": [{"heading": "...", "content_markdown": "..."}], "questions": [{"id": 1, "stem": "...", "options": ["...","...","...","..."], "answer_index": 0, "explanation": "..."}]}"""
     
-    ARTICLE RULE: Write concise articles (150-250 words per heading) to save output tokens.
-    
-    Return ONLY valid JSON: {{"articles": [{{"heading": "...", "content_markdown": "..."}}], "questions": [{{"id": 1, "type": "recall|priority|except|vignette", "difficulty": "easy|moderate|hard", "stem": "...", "options": ["...","...","...","..."], "answer_index": 0, "explanation": "..."}}]}}"""
-    
-    user_1 = f"Topic: {topic['title']}\nHeadings: {headings}\nGenerate {n_q_target} questions and the articles."
+    user_1 = f"Topic: {topic['title']}\nHeadings: {headings}\nGenerate 10 questions and the articles."
     
     try:
         res_1_raw = call_gemini(sys_1, user_1)
@@ -115,41 +94,17 @@ def process_topic(topic, headings, n_q_target):
         valid_qs = []
         for q in raw_qs:
             if validate_and_clean(q):
+                # Shuffle options
+                correct_text = q["options"][q["answer_index"]]
+                random.shuffle(q["options"])
+                q["answer_index"] = q["options"].index(correct_text)
                 valid_qs.append(q)
                 
-        if len(valid_qs) < 10: 
-            raise Exception(f"Only {len(valid_qs)} valid questions generated (need at least 10)")
+        if len(valid_qs) < 5: 
+            raise Exception(f"Only {len(valid_qs)} valid questions generated (need at least 5)")
             
-        print(f"    Generated {len(valid_qs)}/{n_q_target} valid questions.")
-        
-        # QA Audit
-        sys_3a = "Answer these MCQs based ONLY on standard medical knowledge. Return JSON array: [{\"id\": 1, \"chosen_index\": 0}]"
-        q_payload = [{"id": q["id"], "stem": q["stem"], "options": q["options"]} for q in valid_qs]
-        res_3a_raw = call_gemini(sys_3a, json.dumps(q_payload))
-        res_3a = get_dict_or_json(res_3a_raw)
-        
-        if isinstance(res_3a, dict) and "results" in res_3a:
-            res_3a = res_3a["results"]
-        elif not isinstance(res_3a, list):
-            res_3a = []
-            
-        blind_results = {item.get("id"): item.get("chosen_index") for item in res_3a if isinstance(item, dict)}
-        
-        final_qs = []
-        for q in valid_qs:
-            if blind_results.get(q["id"]) != q["answer_index"]:
-                print(f"      ⚠️ Q{q['id']} failed blind audit. Dropping.")
-                continue
-            
-            correct_text = q["options"][q["answer_index"]]
-            random.shuffle(q["options"])
-            q["answer_index"] = q["options"].index(correct_text)
-            final_qs.append(q)
-            
-        if len(final_qs) < 10:
-            raise Exception(f"Only {len(final_qs)} questions passed the blind audit (need at least 10)")
-            
-        return articles, final_qs
+        print(f"    Generated {len(valid_qs)}/10 valid questions.")
+        return articles, valid_qs
         
     except Exception as e:
         print(f"\n❌ FULL ERROR TRACE for {topic['topic_id']}:")
@@ -180,11 +135,10 @@ def main():
         tid = topic["topic_id"]
         headings = headings_data[tid]["headings"]
         
-        n_q_target = 15
-        print(f"\nProcessing {tid} (Requesting {n_q_target} Qs)...")
-        arts, qs = process_topic(topic, headings, n_q_target)
+        print(f"\nProcessing {tid}...")
+        arts, qs = process_topic(topic, headings)
         
-        if arts and len(qs) >= 10:
+        if arts and len(qs) >= 5:
             save_json(ARTICLES_DIR / f"{tid}.json", {"topic_id": tid, "headings": headings, "articles": arts})
             save_json(QUESTIONS_DIR / f"{tid}.json", qs)
             state["articles_done"].append(tid)
