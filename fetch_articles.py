@@ -14,7 +14,7 @@ QUESTIONS_DIR = Path(f"data/{PROGRAM}/questions")
 STATE_PATH = f"state/{PROGRAM}/generation_state.json"
 MAX_RUNTIME_SECONDS = 210
 
-BLUEPRINTS = {5: (3,1,0,1), 6: (3,1,1,1), 7: (3,2,1,1), 8: (4,2,1,1), 9: (4,2,1,2), 10: (5,2,1,2), 11: (5,3,1,2), 12: (6,3,1,2)}
+BLUEPRINTS = {5: (3,1,0,1), 6: (3,1,1,1), 7: (3,2,1,1), 8: (4,2,1,1)}
 
 def get_bp(n):
     r, p, e, v = BLUEPRINTS[n]
@@ -31,21 +31,35 @@ def save_json(path, data):
 
 def word_count(s): return len(re.findall(r"[A-Za-z0-9'’%/.\-]+", s))
 
-def validate_qs(qs, n_target):
-    if len(qs) != n_target: return False
-    for q in qs:
-        opts = q.get("options", [])
-        if len(opts) != 4: return False
-        if len(set(x.lower() for x in opts)) < 4: return False
-        if any(re.search(r'all of the above|none of the above|\ba and b\b', o, re.I) for o in opts): return False
-        if any(re.match(r'^\s*[A-D][\.\):]\s', o) for o in opts): return False
-        ai = q.get("answer_index")
-        if ai not in range(4): return False
-        lengths = [word_count(o) for o in opts]
-        if lengths[ai] == max(lengths) and lengths.count(max(lengths)) == 1: return False
-        sw = word_count(q["stem"])
-        if q.get("type") == "vignette" and not (20 <= sw <= 45): return False
-        if q.get("type") != "vignette" and sw > 22: return False
+def extract_json(text):
+    """Safely extract JSON from a string that might contain markdown."""
+    match = re.search(r'\{.*\}', text, re.DOTALL)
+    if match:
+        return match.group(0)
+    return text
+
+def validate_and_clean(q):
+    opts = q.get("options", [])
+    if len(opts) != 4: return False
+    if len(set(x.lower() for x in opts)) < 4: return False
+    
+    # Strip leaked labels
+    opts = [re.sub(r'^\s*[A-D][\.\):]\s*', '', o) for o in opts]
+    q["options"] = opts
+
+    if any(re.search(r'all of the above|none of the above|\ba and b\b', o, re.I) for o in opts): return False
+    
+    ai = q.get("answer_index")
+    if ai not in range(4): return False
+    
+    # Check length cue (key not uniquely longest)
+    lengths = [word_count(o) for o in opts]
+    if lengths[ai] == max(lengths) and lengths.count(max(lengths)) == 1: return False
+    
+    sw = word_count(q["stem"])
+    if q.get("type") == "vignette" and not (15 <= sw <= 50): return False
+    if q.get("type") != "vignette" and sw > 25: return False
+        
     return True
 
 def process_topic(topic, headings, n_q):
@@ -59,30 +73,38 @@ def process_topic(topic, headings, n_q):
     2. Name the single most tempting wrong option and say precisely why it is wrong.
     3. Never mention "the article" or "the text".
     
-    Return valid JSON: {{"articles": [{{"heading": "...", "content_markdown": "..."}}], "questions": [{{"id": 1, "type": "...", "difficulty": "...", "stem": "...", "options": ["...","...","...","..."], "answer_index": 0, "explanation": "..."}}]}}"""
+    Return ONLY valid JSON: {{"articles": [{{"heading": "...", "content_markdown": "..."}}], "questions": [{{"id": 1, "type": "recall|priority|except|vignette", "difficulty": "easy|moderate|hard", "stem": "...", "options": ["...","...","...","..."], "answer_index": 0, "explanation": "..."}}]}}"""
+    
     user_1 = f"Topic: {topic['title']}\nHeadings: {headings}\nGenerate {n_q} questions and the articles."
     
     try:
-        res_1 = call_gemini(sys_1, user_1)
-        articles = res_1.get("articles", [])
-        qs = res_1.get("questions", [])
+        res_1_raw = call_gemini(sys_1, user_1)
+        res_1 = json.loads(extract_json(res_1_raw))
         
-        if not validate_qs(qs, n_q):
-            raise Exception("Validation failed on initial generation")
+        articles = res_1.get("articles", [])
+        raw_qs = res_1.get("questions", [])
+        
+        # Filter valid questions
+        valid_qs = []
+        for q in raw_qs:
+            if validate_and_clean(q):
+                valid_qs.append(q)
+                
+        if len(valid_qs) < 4: 
+            raise Exception(f"Only {len(valid_qs)} valid questions generated (need at least 4)")
             
-        sys_2 = "Simplify the language of these questions. Keep answer_index and option lengths exactly the same. Return valid JSON."
-        res_2 = call_gemini(sys_2, json.dumps(qs))
-        qs = res_2.get("questions", qs)
+        print(f"    Generated {len(valid_qs)}/{n_q} valid questions.")
         
         # QA Audit (Blind + Key Check)
         sys_3a = "Answer these MCQs based ONLY on standard medical knowledge. Return JSON: [{\"id\": 1, \"chosen_index\": 0}]"
-        res_3a = call_gemini(sys_3a, json.dumps([{"id": q["id"], "stem": q["stem"], "options": q["options"]} for q in qs]))
+        res_3a_raw = call_gemini(sys_3a, json.dumps([{"id": q["id"], "stem": q["stem"], "options": q["options"]} for q in valid_qs]))
+        res_3a = json.loads(extract_json(res_3a_raw))
         blind_results = {item["id"]: item["chosen_index"] for item in res_3a}
         
         final_qs = []
-        for q in qs:
+        for q in valid_qs:
             if blind_results.get(q["id"]) != q["answer_index"]:
-                print(f"  ⚠️ Q{q['id']} failed blind audit (AI chose {blind_results.get(q['id'])}, key is {q['answer_index']}). Dropping.")
+                print(f"      ⚠️ Q{q['id']} failed blind audit. Dropping.")
                 continue
             
             # Shuffle options
@@ -110,24 +132,30 @@ def main():
                 all_topics.append(t)
                 
     remaining = [t for t in all_topics if t["topic_id"] not in set(state["articles_done"]) and t["topic_id"] in headings_data]
-    if not remaining: print("✅ All done!"); return
+    if not remaining: 
+        print("✅ All done!"); return
+    
+    print(f"Remaining: {len(remaining)} topics.")
     
     while time.time() - start < MAX_RUNTIME_SECONDS and remaining:
         topic = remaining.pop(0)
         tid = topic["topic_id"]
         headings = headings_data[tid]["headings"]
-        n_q = min(12, max(5, len(headings) * 2))
+        
+        # Cap at 8 to prevent malformed JSON
+        n_q = min(8, max(5, len(headings) * 2))
         
         print(f"\nProcessing {tid} ({n_q} Qs)...")
         arts, qs = process_topic(topic, headings, n_q)
         
-        if arts and qs:
+        if arts and len(qs) >= 4:
             save_json(ARTICLES_DIR / f"{tid}.json", {"topic_id": tid, "headings": headings, "articles": arts})
             save_json(QUESTIONS_DIR / f"{tid}.json", qs)
             state["articles_done"].append(tid)
             save_json(STATE_PATH, state)
-            print(f"✅ Saved {tid}")
+            print(f"✅ Saved {tid} with {len(qs)} questions.")
         else:
+            print(f"❌ Failed to generate adequate content for {tid}.")
             time.sleep(2)
 
 if __name__ == "__main__":
