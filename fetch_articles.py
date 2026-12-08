@@ -30,31 +30,50 @@ def extract_json(text):
     return match.group(0) if match else text
 
 def validate_and_clean(q):
-    opts = q.get("options", [])
-    if len(opts) != 4: return False
-    if len(set(x.lower() for x in opts)) < 4: return False
-    
-    # Strip leaked labels
-    opts = [re.sub(r'^\s*[A-D][\.\):]\s*', '', o) for o in opts]
-    q["options"] = opts
+    try:
+        # Force stem to string
+        q["stem"] = str(q.get("stem", "")).strip()
+        
+        # Force options to list of strings
+        raw_opts = q.get("options", [])
+        if not isinstance(raw_opts, list): return False
+        
+        opts = []
+        for o in raw_opts:
+            if isinstance(o, dict):
+                vals = list(o.values())
+                opts.append(str(vals[0]).strip() if vals else "")
+            else:
+                opts.append(str(o).strip())
+                
+        if len(opts) != 4: return False
+        if len(set(x.lower() for x in opts)) < 4: return False
+        
+        # Strip leaked labels
+        opts = [re.sub(r'^\s*[A-D][\.\):]\s*', '', o) for o in opts]
+        q["options"] = opts
 
-    if any(re.search(r'all of the above|none of the above|\ba and b\b', o, re.I) for o in opts): return False
-    
-    ai = q.get("answer_index")
-    if ai not in range(4): return False
-    
-    # RELAXED Length Cue: Allow the key to be up to 2 words longer than the longest distractor
-    lengths = [word_count(o) for o in opts]
-    other_lengths = [l for idx, l in enumerate(lengths) if idx != ai]
-    max_other = max(other_lengths)
-    if lengths[ai] > max_other + 2: 
-        return False # Key is WAY too long
+        if any(re.search(r'all of the above|none of the above|\ba and b\b', o, re.I) for o in opts): return False
         
-    sw = word_count(q["stem"])
-    if q.get("type") == "vignette" and not (15 <= sw <= 50): return False
-    if q.get("type") != "vignette" and sw > 25: return False
+        ai = int(q.get("answer_index", -1))
+        if ai not in range(4): return False
+        q["answer_index"] = ai
         
-    return True
+        # RELAXED Length Cue
+        lengths = [word_count(o) for o in opts]
+        other_lengths = [l for idx, l in enumerate(lengths) if idx != ai]
+        max_other = max(other_lengths)
+        if lengths[ai] > max_other + 2: 
+            return False
+            
+        sw = word_count(q["stem"])
+        q_type = str(q.get("type", "")).lower()
+        if q_type == "vignette" and not (15 <= sw <= 50): return False
+        if q_type != "vignette" and sw > 25: return False
+            
+        return True
+    except Exception as e:
+        return False
 
 def process_topic(topic, headings, n_q_target):
     sys_1 = f"""You are an expert NMCN examiner for Nigerian nursing students.
