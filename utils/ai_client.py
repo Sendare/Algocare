@@ -79,16 +79,26 @@ def _request_once(system_prompt, user_prompt):
             break
         except urllib.error.HTTPError as e:
             body_text = e.read().decode("utf-8", errors="replace")
-            is_quota_error = e.code == 429
-            if not is_quota_error:
+            is_retryable = False
+            
+            if e.code == 429:
+                is_retryable = True
+            elif e.code == 503:
+                is_retryable = True
+                print(f"⚠️  Model overloaded (503). Sleeping 5s before retrying...")
+                import time
+                time.sleep(5)
+            else:
                 try:
                     status = json.loads(body_text).get("error", {}).get("status", "")
-                    is_quota_error = status == "RESOURCE_EXHAUSTED"
+                    if status in ["RESOURCE_EXHAUSTED", "UNAVAILABLE"]:
+                        is_retryable = True
                 except Exception:
                     pass
 
-            if is_quota_error:
-                print(f"⚠️  Key #{key_index + 1}/{len(keys)} hit a quota/rate limit. Trying next key...")
+            if is_retryable:
+                if e.code == 429:
+                    print(f"⚠️  Key #{key_index + 1}/{len(keys)} hit a quota/rate limit. Trying next key...")
                 last_error_text = body_text
                 attempts += 1
                 continue

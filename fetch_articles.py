@@ -180,7 +180,7 @@ def main():
         tid = topic["topic_id"]
         headings = headings_data[tid]["headings"]
         
-        n_q_target = 20
+        n_q_target = 15
         print(f"\nProcessing {tid} (Requesting {n_q_target} Qs)...")
         arts, qs = process_topic(topic, headings, n_q_target)
         
