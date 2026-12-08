@@ -52,7 +52,13 @@ def process_topic(topic, headings, n_q):
     sys_1 = f"""You are an expert NMCN examiner for Nigerian nursing students.
     Follow this exact blueprint: {get_bp(n_q)}
     OPTIONS RULE: 4 options, no letters inside the text.
-    LENGTH RULE: The correct option MUST NOT be the longest.
+    LENGTH RULE: The correct option MUST NOT be the longest. At least one distractor must be as long or longer.
+    
+    EXPLANATION RULE: Write the explanation in 2 to 4 sentences (25-70 words).
+    1. State the correct answer and the core reason it is correct.
+    2. Name the single most tempting wrong option and say precisely why it is wrong.
+    3. Never mention "the article" or "the text".
+    
     Return valid JSON: {{"articles": [{{"heading": "...", "content_markdown": "..."}}], "questions": [{{"id": 1, "type": "...", "difficulty": "...", "stem": "...", "options": ["...","...","...","..."], "answer_index": 0, "explanation": "..."}}]}}"""
     user_1 = f"Topic: {topic['title']}\nHeadings: {headings}\nGenerate {n_q} questions and the articles."
     
