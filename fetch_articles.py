@@ -14,13 +14,6 @@ QUESTIONS_DIR = Path(f"data/{PROGRAM}/questions")
 STATE_PATH = f"state/{PROGRAM}/generation_state.json"
 MAX_RUNTIME_SECONDS = 210
 
-BLUEPRINTS = {5: (3,1,0,1), 6: (3,1,1,1), 7: (3,2,1,1), 8: (4,2,1,1)}
-
-def get_bp(n):
-    r, p, e, v = BLUEPRINTS[n]
-    h = round(n * 0.15); m = round(n * 0.35); easy = n - h - m
-    return f"Total: {n} | Recall: {r} | Priority: {p} | EXCEPT: {e} | Vignette: {v} | Easy: {easy} | Mod: {m} | Hard: {h}"
-
 def load_json(path, default):
     p = Path(path)
     return json.loads(p.read_text()) if p.exists() else default
@@ -29,14 +22,12 @@ def save_json(path, data):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
-def word_count(s): return len(re.findall(r"[A-Za-z0-9'’%/.\-]+", s))
+def word_count(s): 
+    return len(re.findall(r"[A-Za-z0-9'’%/.\-]+", s))
 
 def extract_json(text):
-    """Safely extract JSON from a string that might contain markdown."""
     match = re.search(r'\{.*\}', text, re.DOTALL)
-    if match:
-        return match.group(0)
-    return text
+    return match.group(0) if match else text
 
 def validate_and_clean(q):
     opts = q.get("options", [])
@@ -52,30 +43,37 @@ def validate_and_clean(q):
     ai = q.get("answer_index")
     if ai not in range(4): return False
     
-    # Check length cue (key not uniquely longest)
+    # RELAXED Length Cue: Allow the key to be up to 2 words longer than the longest distractor
     lengths = [word_count(o) for o in opts]
-    if lengths[ai] == max(lengths) and lengths.count(max(lengths)) == 1: return False
-    
+    other_lengths = [l for idx, l in enumerate(lengths) if idx != ai]
+    max_other = max(other_lengths)
+    if lengths[ai] > max_other + 2: 
+        return False # Key is WAY too long
+        
     sw = word_count(q["stem"])
     if q.get("type") == "vignette" and not (15 <= sw <= 50): return False
     if q.get("type") != "vignette" and sw > 25: return False
         
     return True
 
-def process_topic(topic, headings, n_q):
+def process_topic(topic, headings, n_q_target):
     sys_1 = f"""You are an expert NMCN examiner for Nigerian nursing students.
-    Follow this exact blueprint: {get_bp(n_q)}
+    Generate exactly {n_q_target} questions.
+    MIX: Approx 45% recall, 20% priority, 10% EXCEPT, 25% vignette.
+    
     OPTIONS RULE: 4 options, no letters inside the text.
-    LENGTH RULE: The correct option MUST NOT be the longest. At least one distractor must be as long or longer.
+    LENGTH RULE: The correct option MUST NOT be more than 2 words longer than the longest distractor. Keep option lengths parallel.
     
     EXPLANATION RULE: Write the explanation in 2 to 4 sentences (25-70 words).
     1. State the correct answer and the core reason it is correct.
     2. Name the single most tempting wrong option and say precisely why it is wrong.
     3. Never mention "the article" or "the text".
     
+    ARTICLE RULE: Write concise articles (150-250 words per heading) to save output tokens.
+    
     Return ONLY valid JSON: {{"articles": [{{"heading": "...", "content_markdown": "..."}}], "questions": [{{"id": 1, "type": "recall|priority|except|vignette", "difficulty": "easy|moderate|hard", "stem": "...", "options": ["...","...","...","..."], "answer_index": 0, "explanation": "..."}}]}}"""
     
-    user_1 = f"Topic: {topic['title']}\nHeadings: {headings}\nGenerate {n_q} questions and the articles."
+    user_1 = f"Topic: {topic['title']}\nHeadings: {headings}\nGenerate {n_q_target} questions and the articles."
     
     try:
         res_1_raw = call_gemini(sys_1, user_1)
@@ -90,10 +88,10 @@ def process_topic(topic, headings, n_q):
             if validate_and_clean(q):
                 valid_qs.append(q)
                 
-        if len(valid_qs) < 4: 
-            raise Exception(f"Only {len(valid_qs)} valid questions generated (need at least 4)")
+        if len(valid_qs) < 10: 
+            raise Exception(f"Only {len(valid_qs)} valid questions generated (need at least 10)")
             
-        print(f"    Generated {len(valid_qs)}/{n_q} valid questions.")
+        print(f"    Generated {len(valid_qs)}/{n_q_target} valid questions.")
         
         # QA Audit (Blind + Key Check)
         sys_3a = "Answer these MCQs based ONLY on standard medical knowledge. Return JSON: [{\"id\": 1, \"chosen_index\": 0}]"
@@ -112,6 +110,10 @@ def process_topic(topic, headings, n_q):
             random.shuffle(q["options"])
             q["answer_index"] = q["options"].index(correct_text)
             final_qs.append(q)
+            
+        # Ensure we still have at least 10 after the blind audit
+        if len(final_qs) < 10:
+            raise Exception(f"Only {len(final_qs)} questions passed the blind audit (need at least 10)")
             
         return articles, final_qs
     except Exception as e:
@@ -142,13 +144,13 @@ def main():
         tid = topic["topic_id"]
         headings = headings_data[tid]["headings"]
         
-        # Cap at 8 to prevent malformed JSON
-        n_q = min(8, max(5, len(headings) * 2))
+        # Request 20 questions per topic to allow for filtering
+        n_q_target = 20
         
-        print(f"\nProcessing {tid} ({n_q} Qs)...")
-        arts, qs = process_topic(topic, headings, n_q)
+        print(f"\nProcessing {tid} (Requesting {n_q_target} Qs)...")
+        arts, qs = process_topic(topic, headings, n_q_target)
         
-        if arts and len(qs) >= 4:
+        if arts and len(qs) >= 10:
             save_json(ARTICLES_DIR / f"{tid}.json", {"topic_id": tid, "headings": headings, "articles": arts})
             save_json(QUESTIONS_DIR / f"{tid}.json", qs)
             state["articles_done"].append(tid)
